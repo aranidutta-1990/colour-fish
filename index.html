@@ -275,7 +275,7 @@
       <div class="below">
         <p class="seal-line">Prediction sealed <span class="when" data-sealed></span><br>
           Seal <span class="code" data-code></span> — remember it.<br>
-          It stays in sight, untouched, the whole time.</p>
+          Sealed before you chose — untouched since.</p>
         <p class="verdict" id="verdict"></p>
       </div>
     </div>
@@ -297,10 +297,12 @@
   <section id="calibration">
     <h2>Pickup <em>calibration</em></h2>
     <p class="lede">For your eyes only. This teaches the phone which way
-      <strong>your</strong> pickup reads, so the top edge always reveals the red fish.</p>
+      <strong>your</strong> face-down pickup reads, so the top edge always
+      reveals the red fish. Read the step first — the screen will be
+      face-down while you do it.</p>
     <div class="calib-panel">
-      <p class="calib-step" id="calibStep">1. Lay the phone <strong>flat</strong>, face up.</p>
-      <p class="calib-status" id="calibStatus">Waiting for the phone to lie flat…</p>
+      <p class="calib-step" id="calibStep">1. Lay the phone <strong>face-down flat</strong>, screen to the table. Wait for the buzz, then pick it up turning it face-up with the <strong>TOP edge highest</strong> and hold.</p>
+      <p class="calib-status" id="calibStatus">Waiting for the phone to lie face-down flat…</p>
       <div class="diag" id="calibDiag">sensor: <b>waiting…</b></div>
     </div>
     <button class="btn" id="calibPermissionBtn" type="button" style="display:none">Allow motion access</button>
@@ -309,29 +311,33 @@
     <button class="btn ghost" id="calibDefaultBtn" type="button">Use default mapping (clear saved)</button>
     <button class="btn ghost" id="calibBackBtn" type="button">Back to the envelope</button>
     <p class="build-stamp" id="buildStamp"></p>
-    <p class="fineprint"><strong>How it plays:</strong> phone flat on the table
-      showing the sealed envelope. The spectator names a colour. Simply pick
-      the phone up holding that colour's edge highest and hold about a second —
+    <p class="fineprint"><strong>How it plays (reverse phone):</strong> start
+      with the phone <strong>face-down flat</strong> on the table, screen
+      hidden — that arms the pickup. The spectator names a colour. Pick the
+      phone up, turning it face-up holding that colour's edge highest —
       <strong>top edge red, right edge blue, bottom edge green, left edge
-      yellow</strong>. That secretly locks the colour; the envelope stays
-      sealed and perfectly still, nothing shows. Then, when ready,
-      <strong>tap the wax seal</strong> — only then does the envelope open
-      and that colour fish swim out. Tapping the seal before the pickup
-      does nothing.</p>
+      yellow</strong>. A natural, even fast flip is enough: the edge is
+      captured during the turn and locks within about half a second of
+      coming upright, no slow hold needed. That secretly locks the colour;
+      the envelope appears sealed and perfectly still, nothing shows. Then,
+      when ready, <strong>tap the wax seal</strong> — only then does the
+      envelope open and that colour fish swim out. Tapping the seal before
+      the pickup does nothing. If a pickup ever fails to lock, lay the
+      phone face-down flat again for a moment and pick it up once more.</p>
     <p class="fineprint"><strong>Fallback:</strong> if the pickup has not
-      locked within a few seconds, just swipe instead:
+      locked within a few seconds of coming upright, just swipe instead:
       up red, right blue, down green, left yellow — that locks the colour
       secretly, then tap the seal to reveal. A swipe always works and
       always wins over a pending pickup.</p>
     <p class="fineprint"><strong>Reset — spectators see nothing:</strong>
       after the reveal, simply lay the phone <strong>face-down flat for
-      about 1½ seconds</strong> (as if putting it away). Behind the phone's
+      about a second</strong> (as if putting it away). Behind the phone's
       back it silently becomes a fresh sealed envelope with a new seal
-      number and time — turn it face-up, lay it flat a moment showing
-      the fresh envelope, and perform again. Or <strong>tap the
-      fish</strong>: it swims back inside and the envelope reseals itself,
-      ready for the next spectator. No corner press is needed for a normal
-      reset. Long-press <strong>bottom-left</strong> for this calibration
+      number and time, already re-armed — the next spectator names a
+      colour and you pick it up exactly as before. Or <strong>tap the
+      fish</strong>: it swims back inside and the envelope reseals itself;
+      then lay the phone face-down flat to arm the next performance.
+      No corner press is needed for a normal reset. Long-press <strong>bottom-left</strong> for this calibration
       screen, <strong>top-right</strong> for the printable fish sheet.
       Tapping the wax seal once during setup asks for motion access if the
       phone needs it.</p>
@@ -344,7 +350,8 @@
       home-screen icon — full-screen, no browser bars, and motion sensors
       work properly there, unlike inside an app's built-in browser.
       One-time setup in that copy: long-press bottom-left, allow motion
-      access, calibrate the top pickup once. Calibration is saved on this
+      access, calibrate the face-down top pickup once (recalibrate once
+      for this reverse version). Calibration is saved on this
       phone in that copy only.</p>
   </section>
 </main>
@@ -390,7 +397,8 @@
      reading as "right" and revealing blue, and a guessed quarter-turn
      correction did not fix it — so no offset is guessed. Instead the
      performer calibrates once during setup (long-press bottom-left):
-     lay the phone flat, then pick it up with the TOP edge highest
+     lay the phone face-down flat, then pick it up turning it
+     face-up with the TOP edge highest
      and hold. Whatever quadrant the sensor reports for that known
      physical position is recorded, the quarter-turn offset that maps
      it back to "top" is saved on the device, and that measured
@@ -425,11 +433,12 @@
      secret lock, then taps the seal to reveal. */
   /* deliberately forgiving: a natural pickup is held tilted back
      toward the audience, not bolt upright, so an in-plane component
-     of 4.4 (about 27° up from flat) with the leading axis only
+     of 3.6 (about 21° up from flat, reached part-way through the
+     flip from face-down) with the leading axis only
      modestly dominant already counts as that edge being up. The
      strictness lives in the vote below, not in the geometry, so a
      tilted hold reveals while a diagonal one never guesses. */
-  var UPRIGHT_MIN = 4.4;   /* in-plane acceleration (m/s²) before it counts as upright */
+  var UPRIGHT_MIN = 3.6;   /* in-plane acceleration (m/s²) before it counts as upright */
   function quadrantFromGravity(ax, ay){
     if (ax == null || ay == null) return null;
     if (Math.sqrt(ax * ax + ay * ay) < UPRIGHT_MIN) return null;  /* still near flat */
@@ -564,22 +573,22 @@
     return 0;
   }
   /* pickup-logic:end */
-  var FLAT_MS = 220;         /* accumulated roughly-flat score that arms the pickup */
-  var PICKUP_SCORE = 460;    /* vote score a settled edge must reach to reveal */
-  var PICKUP_ELAPSED_MS = 450;
-  var PICKUP_SAMPLES = 5;
+  var FLAT_MS = 130;         /* accumulated face-down-flat score that arms the pickup */
+  var PICKUP_SCORE = 260;    /* vote score the flipped-up edge must reach to lock (~0.4s) */
+  var PICKUP_ELAPSED_MS = 280;
+  var PICKUP_SAMPLES = 4;
   var REMINDER_MS = 4000;    /* upright this long without revealing: soft pulse cue to swipe */
   var SWIPE_MIN = 32;        /* px of travel before a swipe counts — forgiving */
-  var FACE_DOWN_MS = 1500;   /* face-down flat this long after the reveal = silent reset */
-  var RESET_GUARD_MS = 2500; /* no face-down reset this soon after the reveal */
+  var FACE_DOWN_MS = 900;   /* face-down flat this long after the reveal = silent reset + re-arm */
+  var RESET_GUARD_MS = 800; /* no face-down reset this soon after the reveal */
 
   /* shown only on the performer calibration screen: if this stamp is
      missing or older, the phone is running a cached copy */
-  var BUILD_VERSION = "build v14-no-tilt · 26 Dec 2026";
+  var BUILD_VERSION = "build v15-reverse-face-down · 26 Dec 2026";
   var CALIBRATION_KEY = "colour-prediction-calibration-v1";
-  var CALIBRATION_SCORE = 520;     /* vote score that records the top pickup */
-  var CALIBRATION_ELAPSED_MS = 650;
-  var CALIBRATION_SAMPLES = 6;
+  var CALIBRATION_SCORE = 360;     /* vote score that records the top pickup */
+  var CALIBRATION_ELAPSED_MS = 400;
+  var CALIBRATION_SAMPLES = 5;
 
   /* the measured pickup offset, persisted on the performer's phone;
      absent or unreadable storage simply means the default mapping */
@@ -604,8 +613,9 @@
   }
 
   var state = null;
-  /* pickup sensor state: only ever arms while the phone lies flat with
-     the envelope still sealed, so holding it normally can never reveal */
+  /* pickup sensor state: only ever arms while the phone lies
+     face-down flat with the envelope still sealed and hidden, so
+     holding or showing it normally can never lock a colour */
   var sensor = { armed:false, flat:newFlatState(), votes:newVoteState(),
                  uprightSince:null, reminderSent:false, reminderTimer:null,
                  faceDown:newFaceDownState(),
@@ -810,10 +820,10 @@
      Two invisible ways back to a fresh sealed envelope, neither of
      which looks like operating an app:
      1. Face-down: after the reveal the performer lays the phone
-        face-down flat for ~1.5s, as if putting it away. The screen
+        face-down flat for ~1s, as if putting it away. The screen
         faces the table, so nobody sees it silently become a brand
-        new envelope — new seal number, new sealed time. Turning it
-        back over shows a prediction that was "already there".
+        new envelope — new seal number, new sealed time — already
+        re-armed in that same face-down position for the next pickup.
      2. Tap the fish: it swims back into the envelope, the flap
         closes and the wax reseals in front of everyone — a magical
         reset that reads as part of the trick, and the fallback that
@@ -825,6 +835,11 @@
     sensor.diag.resets++;
     sensor.faceDown = newFaceDownState();
     newPerformance();          /* no buzz, no flash — screen faces table */
+    /* the phone is still lying face-down flat at this moment, which
+       is exactly the armed start position — so the fresh envelope is
+       already armed for the next pickup, no extra flat wait needed */
+    sensor.armed = true;
+    sensor.diag.flatArms++;
   }
   function magicalReseal(){
     if (!state || !state.revealed || state.resetting) return;
@@ -920,10 +935,12 @@
   }, { passive:false });
 
   /* ---- the secret input: picking the phone up ----
-     The envelope shows while the phone lies flat, face up or face down.
-     Lying flat arms the pickup; the edge the performer then holds at
-     the top — top red, right blue, bottom green, left yellow —
-     secretly locks that colour once the phone is upright and settled.
+     Reverse phone: the phone starts face-down flat, screen hidden,
+     envelope sealed. Lying face-down arms the pickup; the performer
+     picks it up turning it face-up with one edge highest — top red,
+     right blue, bottom green, left yellow — and that edge is
+     captured during the flip itself, locking secretly within about
+     half a second, no slow settled hold needed.
      Nothing visibly happens; the envelope stays sealed and still
      until the magician taps the wax seal to reveal. The envelope
      itself never tilts, turns or shifts on screen at any point — it
@@ -935,7 +952,8 @@
      one swipe reveals instead. */
   /* ---- performer calibration ----
      Setup only, via the bottom-left long-press. The performer lays
-     the phone flat, then picks it up with the TOP edge highest and
+     the phone face-down flat, then picks it up turning it face-up
+     with the TOP edge highest and
      holds still; the raw vector and the quadrant the sensor reports
      for that known position are recorded, and the quarter-turn
      offset mapping it back to "top" is saved on the device and
@@ -989,7 +1007,7 @@
                (calib.lastEventAt
                  ? " · last <b>" + Math.max(0, Math.round((Date.now() - calib.lastEventAt) / 100) / 10) + "s ago</b>"
                  : ""));
-    lines.push("counts: flat-arms <b>" + d.flatArms + "</b> · pickup locks <b>" +
+    lines.push("counts: face-down arms <b>" + d.flatArms + "</b> · pickup locks <b>" +
                d.locks + "</b> · reminders <b>" + d.reminders +
                "</b> · wobbles forgiven <b>" + d.wobbles +
                "</b> · swipe fallbacks <b>" + d.swipeFallbacks +
@@ -1013,8 +1031,11 @@
   function startCalibrationPhase(){
     calib.phase = "flat"; calib.flat = newFlatState();
     resetVotes(calib.votes); calib.pickupSince = null; calib.hinted = false;
-    setCalibText("1. Lay the phone <strong>flat</strong>, face up.",
-                 "Waiting for the phone to lie flat…", false);
+    setCalibText("1. Lay the phone <strong>face-down flat</strong>, " +
+                 "screen to the table. Wait for the buzz, then pick it up " +
+                 "turning it face-up with the <strong>TOP edge highest</strong> " +
+                 "and hold.",
+                 "Waiting for the phone to lie face-down flat…", false);
     renderDiagnostic();
   }
   function enterCalibration(){
@@ -1065,20 +1086,22 @@
       (persisted ? " and saved on this phone." :
                    " for this session — saving on this phone failed, " +
                    "so recalibrate after reopening the page.") +
-      " Tap “Done — fresh envelope”, then test a top pickup.",
+      " Tap “Done — fresh envelope”, lay the phone face-down flat, " +
+      "then test a top-edge pickup.",
       true);
     renderDiagnostic();
   }
-  function isFlatVector(x, y, z){
-    /* roughly flat FACE-UP is flat enough to arm a pickup — a table,
-       a book, a hand resting it down; exact level was one reason
-       arming came and went. Face-down deliberately does NOT arm:
-       face-down is the silent reset, and arming there would reveal
-       a fish merely from turning the phone back over afterwards. */
-    return Math.sqrt(x * x + y * y) <= 4.3 && z >= 6.6;
+  function isFaceDownArmVector(x, y, z){
+    /* roughly flat FACE-DOWN arms the pickup — screen to the table,
+       envelope hidden. This is the reverse-phone start: the phone
+       begins face-down, and picking it up turning it face-up with
+       one edge highest secretly locks that edge's colour. Face-up
+       flat deliberately does NOT arm, so laying the revealed
+       envelope down or showing it can never lock anything. */
+    return Math.sqrt(x * x + y * y) <= 4.6 && z <= -6.6;
   }
   function isFaceDownVector(x, y, z){
-    /* deliberately stricter than face-up arming: properly flat on
+    /* deliberately stricter than face-down arming: properly flat on
        the table, screen down (earth-up z strongly negative, almost
        nothing in-plane). A phone being picked up, tilted, pocketed
        at an angle or flashed face-down mid-swing never reads as
@@ -1092,16 +1115,17 @@
     var rotated = rotateSensorVector(sensorX, sensorY, calibrationSteps());
     calib.correctedQuadrant = quadrantFromGravity(rotated.x, rotated.y);
     if (calib.phase === "flat"){
-      if (addFlatSample(calib.flat, isFlatVector(sensorX, sensorY, z), now) >= FLAT_MS){
+      if (addFlatSample(calib.flat, isFaceDownArmVector(sensorX, sensorY, z), now) >= FLAT_MS){
         calib.phase = "pickup"; resetVotes(calib.votes);
         calib.pickupSince = null; calib.hinted = false;
         buzz(12);
-        setCalibText("2. Pick up the phone with the <strong>TOP edge " +
-                     "highest</strong> and hold still.",
-                     "Hold it there — recording what the sensor reads…", false);
+        setCalibText("2. Now pick up the phone, turning it face-up with " +
+                     "the <strong>TOP edge highest</strong>, and hold still.",
+                     "Face-down armed (buzz) — pick up top-edge highest; " +
+                     "recording what the sensor reads…", false);
       }
     } else if (calib.phase === "pickup"){
-      var usable = calib.sensorQuadrant && magnitude > 7 && magnitude < 12.8;
+      var usable = calib.sensorQuadrant && magnitude > 6 && magnitude < 16.5;
       addVote(calib.votes, usable ? calib.sensorQuadrant : null, now);
       if (usable && !calib.pickupSince) calib.pickupSince = now;
       var ready = voteReady(calib.votes, now, CALIBRATION_SCORE,
@@ -1176,29 +1200,28 @@
     var now = Date.now();
     var quadrant = quadrantFromGravity(x, y);
     if (quadrant) sensor.diag.lastQuadrant = quadrant;
-    /* silent face-down reset — only ever after a reveal, never
-       during a pickup (before the reveal state.revealed is false,
-       so laying it face-down then can do nothing), never in the
-       first moments after the reveal while the phone may still be
-       moving, and only after a sustained, properly-flat face-down
-       hold. The accumulator forgives a tiny table wobble but any
-       real lift or tilt drains it fast. */
-    if (state.revealed && !state.resetting &&
-        now - state.revealedAt >= RESET_GUARD_MS){
+    /* silent face-down reset + re-arm — only ever after a reveal
+       (before the reveal, face-down is the armed start position and
+       resets nothing), and only after a sustained, properly-flat
+       face-down hold past a short guard. The accumulator forgives a
+       tiny table wobble but any real lift or tilt drains it fast. */
+    if (state.revealed && !state.resetting){
       var downScore = addFaceDownSample(sensor.faceDown,
                                     isFaceDownVector(x, y, z), now);
-      if (isFaceDownVector(x, y, z) && downScore >= FACE_DOWN_MS){
+      if (isFaceDownVector(x, y, z) && downScore >= FACE_DOWN_MS &&
+          now - state.revealedAt >= RESET_GUARD_MS){
         silentFaceDownReset();
         return;
       }
     } else if (sensor.faceDown.score){
       sensor.faceDown = newFaceDownState();
     }
-    /* lying roughly flat arms the pickup (accumulated, forgiving);
-       laying it flat again also clears any half-built vote and the
-       reminder, so a fresh pickup attempt starts clean. */
-    var flatScore = addFlatSample(sensor.flat, isFlatVector(x, y, z), now);
-    if (isFlatVector(x, y, z) && flatScore >= FLAT_MS){
+    /* lying roughly face-down flat arms the pickup (accumulated,
+       forgiving, quick); laying it face-down again also clears any
+       half-built vote and the reminder, so a fresh pickup attempt
+       starts clean. */
+    var flatScore = addFlatSample(sensor.flat, isFaceDownArmVector(x, y, z), now);
+    if (isFaceDownArmVector(x, y, z) && flatScore >= FLAT_MS){
       if (!state.revealed && !state.locked && !sensor.armed){
         sensor.armed = true;
         sensor.diag.flatArms++;
@@ -1213,7 +1236,7 @@
     /* nothing here touches the scene's orientation: whichever edge
        is picked up, the envelope stays exactly where it was on
        screen — no tilt, no quarter-turn, no giveaway */
-    /* lock only from an armed, settled pickup, by vote (see
+    /* lock only from an armed pickup, by vote (see
        addVote): wobbles, diagonal moments, hand-shake magnitude
        spikes and throttled events dilute the leader instead of
        restarting a hold timer, while a quadrant flashed through
@@ -1221,8 +1244,13 @@
        margin, samples and elapsed time */
     if (!sensor.armed || state.revealed) return;
     var magnitude = Math.sqrt(x * x + y * y + z * z);
-    var usable = quadrant && magnitude > 7 && magnitude < 12.8 &&
-                 !isFlatVector(x, y, z);
+    /* magnitude window is wide on purpose: a fast flip from
+       face-down adds hand acceleration on top of gravity, and those
+       mid-flip samples are exactly where the edge is captured.
+       Consistency, margin and elapsed time in the vote — not a
+       tight magnitude — are what stop a swing-through locking. */
+    var usable = quadrant && magnitude > 6 && magnitude < 16.5 &&
+                 !isFaceDownArmVector(x, y, z);
     if (usable){
       if (!sensor.uprightSince){
         sensor.uprightSince = now; sensor.reminderSent = false;
@@ -1233,7 +1261,7 @@
         sensor.diag.wobbles++;
       sensor.lastQuadrant = quadrant;
     } else if (sensor.lastQuadrant && voteLeader(sensor.votes).score > 80 &&
-               !isFlatVector(x, y, z)){
+               !isFaceDownArmVector(x, y, z)){
       sensor.diag.wobbles++;          /* a diagonal/shaken moment, forgiven */
       sensor.lastQuadrant = null;
     }
@@ -1251,7 +1279,7 @@
     /* self-calibrate the raw sign against the orientation stream
        while both are live; a few consistent opposing samples flip
        it, long before any pickup can arm and reveal. Guard: once the
-       pickup is armed (phone flat, envelope sealed) the sign is
+       pickup is armed (phone face-down, envelope sealed) the sign is
        frozen, so a stray mid-pickup sample can never flip the
        vector, reset the votes and reveal a different edge; and
        this only ever sets the sign — the quarter-turn axis offset
@@ -1393,7 +1421,7 @@
       document.getElementById("calibPermissionBtn").style.display =
         needsSensorPermission() ? "block" : "none";
       setCalibText(null, result === "granted"
-        ? "Motion access granted — lay the phone flat to begin."
+        ? "Motion access granted — lay the phone face-down flat to begin."
         : "Motion access was not granted; pickup cannot calibrate, " +
           "but the fish can still be revealed by swipe.", result === "granted");
     });
@@ -1411,7 +1439,7 @@
     startCalibrationPhase();
     setCalibText(null, "Saved calibration cleared — default mapping " +
                  "(top red, right blue, bottom green, left yellow) is in use. " +
-                 "Lay the phone flat to calibrate again, or tap Done.",
+                 "Lay the phone face-down flat to calibrate again, or tap Done.",
                  false);
   });
   document.getElementById("calibBackBtn").addEventListener("click", function(){
