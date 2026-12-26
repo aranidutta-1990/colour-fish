@@ -1,0 +1,1502 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<meta name="theme-color" content="#101623" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Colour Prediction" />
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+<meta http-equiv="Pragma" content="no-cache" />
+<meta http-equiv="Expires" content="0" />
+<link rel="icon" href="data:," />
+<title>Colour Prediction</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,800;1,600&family=Jost:wght@400;500;600&family=Caveat:wght@600&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  :root{
+    --bg:#101623; --bg2:#1a2340; --ink:#f3ead8; --muted:#b9ad97;
+    --gold:#c9a227; --gold2:#e8c766; --paper:#fdf8ec; --paper-ink:#2b2118;
+    --wax:#7e1f2e;
+  }
+  html,body{ margin:0; min-height:100%; }
+  body{
+    font-family:"Jost", system-ui, sans-serif; color:var(--ink);
+    background:
+      radial-gradient(ellipse 90% 55% at 50% -5%, rgba(232,199,102,.18), transparent 60%),
+      radial-gradient(ellipse 80% 55% at 50% 115%, rgba(38,110,160,.35), transparent 65%),
+      linear-gradient(180deg, var(--bg2), var(--bg) 55%);
+    min-height:100dvh;
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+    overflow-x:hidden;
+    overscroll-behavior:none;
+    -webkit-user-select:none; user-select:none;
+    touch-action:manipulation;
+  }
+  /* on the audience screen a handling gesture must never scroll the page */
+  #stage{ touch-action:none; }
+  body::before{
+    content:""; position:fixed; inset:0; pointer-events:none; opacity:.5;
+    background-image:
+      radial-gradient(1.5px 1.5px at 12% 18%, #fff8 50%, transparent 51%),
+      radial-gradient(1px 1px at 82% 12%, #fff7 50%, transparent 51%),
+      radial-gradient(1.5px 1.5px at 68% 30%, #ffe9a8aa 50%, transparent 51%),
+      radial-gradient(1px 1px at 28% 42%, #fff6 50%, transparent 51%),
+      radial-gradient(1px 1px at 92% 48%, #fff6 50%, transparent 51%),
+      radial-gradient(1.5px 1.5px at 6% 62%, #ffe9a888 50%, transparent 51%),
+      radial-gradient(1px 1px at 45% 8%, #fff7 50%, transparent 51%);
+  }
+  main{ position:relative; max-width:640px; margin:0 auto; padding:28px 18px 40px; }
+  section{ display:none; }
+  section.on{ display:block; animation:rise .55s ease both; }
+  @keyframes rise{ from{opacity:0; transform:translateY(14px)} to{opacity:1; transform:none} }
+  h1,h2{ font-family:"Playfair Display", Georgia, serif; text-align:center; margin:0; line-height:1.15; }
+  h1{ font-size:clamp(32px,8.5vw,46px); font-weight:800; }
+  h1 em, h2 em{ color:var(--gold2); }
+  .lede{ text-align:center; color:var(--muted); font-size:17px; line-height:1.55; margin:14px auto 0; max-width:470px; }
+  .lede strong{ color:var(--ink); font-weight:600; }
+  /* the heading quietly leaves the stage once the fish is out */
+  #stage .head{ transition:opacity .7s ease; }
+  #stage.revealed .head{ opacity:0; }
+
+  /* ---------- the sealed envelope: the only thing the audience sees ---------- */
+  .env-wrap{
+    display:flex; flex-direction:column; align-items:center; margin-top:34px;
+    /* counter-rotates as the phone is picked up, so the envelope — and
+       later the fish — always faces the audience upright, exactly like
+       ordinary auto-rotate */
+    transition:transform .55s cubic-bezier(.25,.9,.3,1.15);
+    will-change:transform;
+  }
+  .env-scene{ position:relative; width:min(430px,93vw); aspect-ratio:1.5; }
+  .envelope{
+    position:absolute; inset:0; border-radius:10px;
+    background:
+      linear-gradient(115deg, transparent 49.6%, rgba(120,90,40,.18) 50%, transparent 50.4%),
+      linear-gradient(-115deg, transparent 49.6%, rgba(120,90,40,.18) 50%, transparent 50.4%),
+      linear-gradient(180deg,#f6ecd4,#eadfc2);
+    box-shadow:0 28px 56px rgba(0,0,0,.55), 0 4px 14px rgba(0,0,0,.4), inset 0 0 0 1px rgba(120,90,40,.35);
+    color:var(--paper-ink);
+    will-change:transform;
+  }
+  /* two tiny shifts of the paper — the performer's quiet signal that a
+     pickup has not locked and the colour should go in by swipe instead;
+     to the audience it is just the envelope settling */
+  .envelope.nudge{ animation:paperNudge .65s ease; }
+  @keyframes paperNudge{
+    0%,100%{ transform:none; } 25%{ transform:translateY(-4px); }
+    50%{ transform:none; } 75%{ transform:translateY(-4px); }
+  }
+  .envelope .flap{
+    position:absolute; inset:0 0 auto 0; height:52%; z-index:3; pointer-events:none;
+    background:linear-gradient(180deg,#f1e4c6,#e2d2ab);
+    clip-path:polygon(0 0,100% 0,50% 100%);
+    filter:drop-shadow(0 2px 3px rgba(90,65,25,.35));
+    transform-origin:top center; transition:transform .9s ease, opacity .7s ease .25s;
+  }
+  .envelope.open .flap{ transform:rotateX(168deg); z-index:1; opacity:0; }
+  .envelope .stamp{
+    position:absolute; top:12px; right:14px; z-index:4; width:52px; height:56px; pointer-events:none;
+    border:2px dashed rgba(126,31,46,.55); border-radius:3px; display:grid; place-items:center;
+    color:var(--wax); background:rgba(255,255,255,.35); transform:rotate(3deg);
+  }
+  .envelope .stamp svg{ width:36px; height:auto; }
+  .envelope .hand{
+    position:absolute; left:0; right:0; bottom:5%; z-index:2; text-align:center; pointer-events:none;
+    font-family:"Caveat", cursive; font-size:26px; color:#4a3820; transform:rotate(-2deg);
+  }
+  .envelope .meta{
+    position:absolute; left:16px; top:12px; z-index:4; pointer-events:none;
+    font-family:"IBM Plex Mono", monospace; font-size:11.5px; letter-spacing:.06em; color:#6d5836; line-height:1.55;
+  }
+  .wax{
+    position:absolute; left:50%; top:47%; z-index:5; width:136px; height:136px;
+    transform:translate(-50%,-50%) rotate(-8deg);
+    background:radial-gradient(circle at 35% 30%, #a83a4a, var(--wax) 55%, #571322);
+    border-radius:48% 52% 55% 45% / 52% 46% 54% 48%;
+    box-shadow:0 6px 14px rgba(60,5,15,.5), inset 0 2px 5px rgba(255,255,255,.35), inset 0 -5px 10px rgba(0,0,0,.35);
+    display:grid; place-items:center; color:#f3d9a0;
+    cursor:pointer; touch-action:none;
+    transition:transform .5s ease, opacity .5s ease;
+  }
+  .wax::after{ content:""; position:absolute; inset:13px; border:1.5px solid rgba(243,217,160,.55); border-radius:50%; pointer-events:none; }
+  .wax svg{ width:74px; height:auto; pointer-events:none; }
+  .wax.pressing{ transform:translate(-50%,-50%) rotate(-8deg) scale(.965); }
+  .envelope.open .wax{ transform:translate(-50%,-50%) rotate(-8deg) scale(1.45); opacity:0; pointer-events:none; }
+
+  /* ---------- the fish ---------- */
+  .fish-stage{
+    position:absolute; left:50%; top:50%; z-index:10; width:134%;
+    pointer-events:none; opacity:0;
+    transform:translate(-50%,-50%) scale(.16) rotate(-7deg);
+    transition:transform 1.15s cubic-bezier(.2,.9,.25,1.22), opacity .45s ease;
+  }
+  .fish-stage.show{ opacity:1; transform:translate(-50%,-58%) scale(1) rotate(0deg);
+    pointer-events:auto; cursor:pointer; }
+  /* magical reset: tapped, the fish swims back into the envelope */
+  .fish-stage.returning{ opacity:0; pointer-events:none;
+    transform:translate(-50%,-46%) scale(.14) rotate(6deg);
+    transition:transform .85s cubic-bezier(.45,.05,.6,1), opacity .55s ease .3s; }
+  .fish-glow{
+    position:absolute; inset:6% 4%; border-radius:50%; z-index:-1;
+    background:radial-gradient(ellipse at center, var(--fish, #888) 0%, transparent 68%);
+    opacity:.38; filter:blur(26px);
+  }
+  .fish-swim{ animation:swim 2.7s ease-in-out infinite alternate; }
+  @keyframes swim{
+    from{ transform:translate(-9px,5px) rotate(-1.3deg); }
+    to{ transform:translate(11px,-7px) rotate(1.3deg); }
+  }
+  .fish-stage svg{ display:block; width:100%; height:auto;
+    filter:drop-shadow(0 18px 26px rgba(0,0,0,.45)); }
+  .fish-stage .tail{ transform-box:fill-box; transform-origin:94% 50%;
+    animation:wag .5s ease-in-out infinite alternate; }
+  @keyframes wag{ from{ transform:rotate(-8deg); } to{ transform:rotate(8deg); } }
+  .fish-stage .fin{ transform-box:fill-box; transform-origin:88% 8%;
+    animation:finWave .8s ease-in-out infinite alternate; }
+  @keyframes finWave{ from{ transform:rotate(-6deg); } to{ transform:rotate(10deg); } }
+  .bubble{
+    position:absolute; border-radius:50%; pointer-events:none; opacity:0;
+    border:1.5px solid rgba(255,255,255,.65);
+    background:radial-gradient(circle at 32% 30%, rgba(255,255,255,.9), rgba(255,255,255,.08) 55%);
+    animation:riseBubble linear infinite;
+  }
+  @keyframes riseBubble{
+    0%{ transform:translateY(34px); opacity:0; }
+    14%{ opacity:.95; }
+    100%{ transform:translateY(-200px); opacity:0; }
+  }
+
+  /* ---------- below the envelope: seal line, then the verdict ---------- */
+  .below{ position:relative; width:min(430px,93vw); min-height:104px; margin-top:22px; }
+  .seal-line{
+    position:absolute; inset:0; margin:0; text-align:center;
+    color:var(--muted); font-size:15.5px; line-height:1.65;
+    transition:opacity .6s ease;
+  }
+  .seal-line .code{ font-family:"IBM Plex Mono", monospace; color:var(--gold2); letter-spacing:.08em; }
+  .seal-line .when{ color:var(--ink); font-weight:600; }
+  #stage.revealed .seal-line{ opacity:0; }
+  .verdict{
+    position:absolute; inset:0; margin:0; text-align:center; opacity:0;
+    transform:translateY(12px); transition:opacity .8s ease .15s, transform .8s ease .15s;
+    pointer-events:none;
+  }
+  .verdict.show{ opacity:1; transform:none; }
+  .verdict .big{
+    display:block; font-family:"Playfair Display", serif; font-weight:800;
+    font-size:clamp(34px,9vw,48px); line-height:1.15;
+  }
+  .verdict .sub{ display:block; margin-top:8px; color:var(--muted); font-size:16px; line-height:1.55; }
+  .verdict .sub strong{ color:var(--ink); font-weight:600; }
+
+  /* ---------- printable colouring sheet (performer only) ---------- */
+  #printView .sheet{
+    background:#fff; border-radius:6px; padding:40px 18px 26px; margin-top:22px;
+    box-shadow:0 20px 44px rgba(0,0,0,.5);
+  }
+  #printView .sheet svg{ display:block; width:min(520px,88vw); height:auto; margin:0 auto; }
+  #printView h2{ font-size:28px; font-weight:800; }
+  .btn{
+    display:block; margin:22px auto 0; min-height:54px; padding:13px 34px;
+    font-family:"Jost",sans-serif; font-size:17px; font-weight:600; letter-spacing:.02em;
+    color:#241a05; background:linear-gradient(180deg,var(--gold2),var(--gold));
+    border:none; border-radius:999px; cursor:pointer;
+    box-shadow:0 10px 26px rgba(201,162,39,.35), inset 0 1px 0 #fff9;
+  }
+  .btn:active{ transform:scale(.97); }
+  .btn.ghost{
+    background:none; color:var(--gold2); border:1.5px solid rgba(201,162,39,.6); box-shadow:none;
+  }
+  .fineprint{ text-align:center; color:var(--muted); font-size:14.5px; margin-top:16px; line-height:1.6; }
+  .fineprint strong{ color:var(--ink); }
+
+  /* ---------- performer calibration (never shown to the audience) ---------- */
+  #calibration h2{ font-size:clamp(28px,7.5vw,38px); font-weight:800; }
+  .calib-panel{
+    margin-top:24px; padding:22px 20px 8px; border-radius:14px;
+    border:1px solid rgba(201,162,39,.45); background:rgba(16,22,35,.55);
+  }
+  .calib-step{ text-align:center; font-size:19px; line-height:1.55; margin:0; }
+  .calib-step strong{ color:var(--gold2); }
+  .calib-status{
+    text-align:center; color:var(--muted); font-size:15.5px; line-height:1.6;
+    margin:14px 0 0; min-height:50px;
+  }
+  .calib-status.ok{ color:var(--gold2); font-weight:600; }
+  .diag{
+    font-family:"IBM Plex Mono", monospace; font-size:12.5px; line-height:1.9;
+    color:var(--muted); border-top:1px solid rgba(201,162,39,.28);
+    margin-top:16px; padding:14px 2px 16px; word-break:break-word;
+  }
+  .diag b{ color:var(--ink); font-weight:500; }
+  .build-stamp{
+    text-align:center; font-family:"IBM Plex Mono", monospace;
+    font-size:12.5px; letter-spacing:.06em; color:var(--gold2); margin-top:18px;
+  }
+  #calibration .btn{ width:min(340px,88vw); }
+
+  /* discreet performer corners — invisible, long-press only */
+  #resetCorner{ position:fixed; left:0; bottom:0; width:80px; height:80px; z-index:60; }
+  #freshCorner{ position:fixed; right:0; bottom:0; width:80px; height:80px; z-index:60; }
+  #printCorner{ position:fixed; right:0; top:0; width:80px; height:80px; z-index:60; }
+
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{ animation-duration:.01ms !important; transition-duration:.01ms !important; }
+  }
+  @media print{
+    body{ background:#fff; }
+    body::before, #stage, #calibration, #resetCorner, #freshCorner, #printCorner,
+    #printView h2, #printView .btn, #printView .fineprint{ display:none !important; }
+    main{ padding:0; max-width:none; }
+    #printView{ display:block !important; animation:none; }
+    #printView .sheet{ box-shadow:none; margin:0; padding:0; border-radius:0; }
+    #printView .sheet svg{ width:175mm; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <!-- The one and only audience screen, from start until the fish swims out -->
+  <section id="stage" class="on">
+    <div class="head">
+      <h1>One fish is<br><em>already sealed inside.</em></h1>
+      <p class="lede">Think of a colour — <strong>red, blue, green or yellow</strong>.
+        Before you chose, I sealed one coloured fish in this envelope.</p>
+    </div>
+    <div class="env-wrap" id="envWrap">
+      <div class="env-scene">
+        <div class="envelope" id="envelope">
+          <div class="flap"></div>
+          <div class="stamp"><svg viewBox="0 0 64 40" aria-hidden="true"><path d="M18 20 L4 8 Q9 20 4 32 Z" fill="currentColor"/><path d="M15 20 Q32 3 48 11 Q61 20 48 29 Q32 37 15 20 Z" fill="currentColor"/><circle cx="48" cy="16.5" r="2.6" fill="#f6ecd4"/></svg></div>
+          <div class="hand">one fish — do not open yet</div>
+          <div class="meta"><span data-code></span><br><span data-sealed-short></span></div>
+          <div class="wax" id="seal" aria-label="Wax seal"><svg viewBox="0 0 64 40" aria-hidden="true"><path d="M18 20 L4 8 Q9 20 4 32 Z" fill="currentColor"/><path d="M15 20 Q32 3 48 11 Q61 20 48 29 Q32 37 15 20 Z" fill="currentColor"/><circle cx="48" cy="16.5" r="2.6" fill="#7e1f2e"/></svg></div>
+        </div>
+        <div class="fish-stage" id="fishStage"></div>
+      </div>
+      <div class="below">
+        <p class="seal-line">Prediction sealed <span class="when" data-sealed></span><br>
+          Seal <span class="code" data-code></span> — remember it.<br>
+          It stays in sight, untouched, the whole time.</p>
+        <p class="verdict" id="verdict"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Printable outline sheet, performer only -->
+  <section id="printView">
+    <h2>Colouring sheet</h2>
+    <p class="fineprint">Print one copy for the spectator — one fish to colour
+      red, blue, green or yellow with real pens. Nothing on this sheet gives
+      anything away.</p>
+    <div class="sheet" id="sheetPaper"></div>
+    <button class="btn" id="downloadBtn" type="button">Download outline (SVG)</button>
+    <button class="btn ghost" id="backBtn" type="button">Back to the envelope</button>
+    <p class="fineprint">Or print this page from your browser — only the sheet prints.</p>
+  </section>
+
+  <!-- Performer calibration, reached only by the setup long-press -->
+  <section id="calibration">
+    <h2>Pickup <em>calibration</em></h2>
+    <p class="lede">For your eyes only. This teaches the phone which way
+      <strong>your</strong> pickup reads, so the top edge always reveals the red fish.</p>
+    <div class="calib-panel">
+      <p class="calib-step" id="calibStep">1. Lay the phone <strong>flat</strong>, face up.</p>
+      <p class="calib-status" id="calibStatus">Waiting for the phone to lie flat…</p>
+      <div class="diag" id="calibDiag">sensor: <b>waiting…</b></div>
+    </div>
+    <button class="btn" id="calibPermissionBtn" type="button" style="display:none">Allow motion access</button>
+    <button class="btn" id="calibDoneBtn" type="button">Done — fresh envelope</button>
+    <button class="btn ghost" id="calibRedoBtn" type="button">Calibrate again</button>
+    <button class="btn ghost" id="calibDefaultBtn" type="button">Use default mapping (clear saved)</button>
+    <button class="btn ghost" id="calibBackBtn" type="button">Back to the envelope</button>
+    <p class="build-stamp" id="buildStamp"></p>
+    <p class="fineprint"><strong>How it plays:</strong> phone flat on the table
+      showing the sealed envelope. The spectator names a colour. Simply pick
+      the phone up holding that colour's edge highest and hold about a second —
+      <strong>top edge red, right edge blue, bottom edge green, left edge
+      yellow</strong> — and the envelope opens by itself and that colour fish
+      swims out. That pickup is the whole trick; nothing else to touch.</p>
+    <p class="fineprint"><strong>Fallback:</strong> if the pickup has not
+      revealed within 4 seconds the envelope nudges twice — just swipe instead:
+      up red, right blue, down green, left yellow. A swipe always works and
+      always wins over a pending pickup.</p>
+    <p class="fineprint"><strong>Reset — spectators see nothing:</strong>
+      after the reveal, simply lay the phone <strong>face-down flat for
+      about 1½ seconds</strong> (as if putting it away). Behind the phone's
+      back it silently becomes a fresh sealed envelope with a new seal
+      number and time — turn it face-up, lay it flat a moment showing
+      the fresh envelope, and perform again. Or <strong>tap the
+      fish</strong>: it swims back inside and the envelope reseals itself,
+      ready for the next spectator. No corner press is needed for a normal
+      reset. Long-press <strong>bottom-left</strong> for this calibration
+      screen, <strong>top-right</strong> for the printable fish sheet.
+      Tapping the wax seal once during setup asks for motion access if the
+      phone needs it.</p>
+    <p class="fineprint">If this screen and build stamp do not appear after the
+      setup long-press, the phone is still showing an older cached copy —
+      close the page fully and reopen it.</p>
+    <p class="fineprint"><strong>Perform from the GitHub copy:</strong>
+      open its link in <strong>Safari</strong>, tap Share →
+      <strong>Add to Home Screen</strong>, then always open it from that
+      home-screen icon — full-screen, no browser bars, and motion sensors
+      work properly there, unlike inside an app's built-in browser.
+      One-time setup in that copy: long-press bottom-left, allow motion
+      access, calibrate the top pickup once. Calibration is saved on this
+      phone in that copy only.</p>
+  </section>
+</main>
+<div id="resetCorner" aria-hidden="true"></div>
+<div id="freshCorner" aria-hidden="true"></div>
+<div id="printCorner" aria-hidden="true"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  var COLOURS = {
+    red:    { name:"Red",    hex:"#e04536", light:"#ff9a7d", dark:"#a81f1f" },
+    blue:   { name:"Blue",   hex:"#2f7fe0", light:"#8ac2ff", dark:"#174ea6" },
+    green:  { name:"Green",  hex:"#22b573", light:"#7ce8b4", dark:"#0f7a4a" },
+    yellow: { name:"Yellow", hex:"#f5b921", light:"#ffe066", dark:"#c47f02" }
+  };
+  /* Clockwise swipe directions, starting up: up, right, down, left —
+     the fallback if the pickup sensor ever fails. The seal itself is
+     never needed: the pickup (or one swipe) is the reveal. */
+  var SWIPE = { up:"red", right:"blue", down:"green", left:"yellow" };
+  /* pickup-logic:start — pure mapping, kept extractable for testing.
+     The one colour comes from how the phone is picked up off the
+     table: whichever original edge ends up at the top decides it,
+     clockwise from the top just like the swipes — top red, right
+     blue, bottom green, left yellow — and that pickup is itself the
+     reveal: the envelope opens and that colour fish swims out.
+     Everything below works on an earth-UP vector in device
+     coordinates (x toward the right edge, y toward the top edge, z
+     out of the screen): a phone held still reads about +9.8 along
+     whichever edge is uppermost — top edge up y ≈ +9.8, right edge
+     up x ≈ +9.8, bottom edge up y ≈ −9.8, left edge up x ≈ −9.8,
+     lying flat face-up z ≈ +9.8 — so the dominant positive axis
+     names the edge that is up.
+     The catch: raw DeviceMotion accelerationIncludingGravity only
+     points up on Android/spec browsers. iOS WebKit has always
+     reported the exact opposite sign (the gravity direction: flat
+     face-up z ≈ −9.8, top edge up y ≈ −9.8), so reading it raw on
+     an iPhone names the opposite edge and reveals the opposite
+     colour. The motion handler therefore multiplies the raw vector
+     by sensor.motionSign to normalise it to earth-up first.
+     Second catch: on the performer's iPhone a top-edge pickup kept
+     reading as "right" and revealing blue, and a guessed quarter-turn
+     correction did not fix it — so no offset is guessed. Instead the
+     performer calibrates once during setup (long-press bottom-left):
+     lay the phone flat, then pick it up with the TOP edge highest
+     and hold. Whatever quadrant the sensor reports for that known
+     physical position is recorded, the quarter-turn offset that maps
+     it back to "top" is saved on the device, and that measured
+     offset — and only that — is applied to every later pickup. Until
+     calibration is done the offset is zero and the default mapping
+     above is used unchanged. The sign self-calibration below works
+     on the raw vectors before this rotation and only ever chooses a
+     sign, so it can never disturb the measured offset. */
+  var PICKUP = { top:"red", right:"blue", bottom:"green", left:"yellow" };
+  /* quadrants clockwise from the top, matching the colour order */
+  var QUADRANT_ORDER = ["top", "right", "bottom", "left"];
+  /* rotate a sensor-frame earth-up vector by whole quarter-turns
+     clockwise (top→right→bottom→left) to the physical-edge frame;
+     steps is the measured calibration offset, 0 = default mapping.
+     z (flat) is untouched. */
+  function rotateSensorVector(x, y, steps){
+    var n = ((steps || 0) % 4 + 4) % 4;
+    for (var i = 0; i < n; i++){ var t = x; x = y; y = -t; }
+    return { x:x, y:y };
+  }
+  /* offset that maps the quadrant the sensor reported while the
+     physical top edge was highest back onto "top" */
+  function calibrationStepsFor(sensorQuadrant){
+    var idx = QUADRANT_ORDER.indexOf(sensorQuadrant);
+    return idx < 0 ? 0 : (4 - idx) % 4;
+  }
+  /* degrees the envelope counter-rotates (CSS, clockwise positive) so
+     it faces the audience upright no matter which edge was picked up:
+     right edge up means the phone turned 90° anticlockwise, so the
+     envelope turns 90° clockwise on screen to stay upright, and so on */
+  var PICKUP_ROTATION = { top:0, right:90, bottom:180, left:270 };
+  /* deliberately forgiving: a natural pickup is held tilted back
+     toward the audience, not bolt upright, so an in-plane component
+     of 4.4 (about 27° up from flat) with the leading axis only
+     modestly dominant already counts as that edge being up. The
+     strictness lives in the vote below, not in the geometry, so a
+     tilted hold reveals while a diagonal one never guesses. */
+  var UPRIGHT_MIN = 4.4;   /* in-plane acceleration (m/s²) before it counts as upright */
+  function quadrantFromGravity(ax, ay){
+    if (ax == null || ay == null) return null;
+    if (Math.sqrt(ax * ax + ay * ay) < UPRIGHT_MIN) return null;  /* still near flat */
+    if (Math.abs(ay) >= Math.abs(ax) * 1.15) return ay > 0 ? "top" : "bottom";
+    if (Math.abs(ax) >= Math.abs(ay) * 1.15) return ax > 0 ? "right" : "left";
+    return null;   /* diagonal — not clearly one edge up */
+  }
+  /* ---- settled-hold voting ----
+     Intermittent locking came from demanding one quadrant,
+     uninterrupted, for a fixed hold: a wobble to diagonal, a brief
+     neighbouring quadrant, a magnitude spike from the hand, or
+     throttled sensor events in a webview each restarted the clock.
+     Instead every sample votes for its quadrant into a leaky score
+     (time constant ~0.9s). Wobbles merely pause or slightly dilute
+     the leader; a quadrant flashed through mid-swing cannot reach
+     the threshold; and a reveal additionally needs a clear margin
+     over the runner-up, several samples, and a minimum elapsed
+     time, so no transient can ever reveal a wrong colour. */
+  var VOTE_TAU_MS = 900;
+  function newVoteState(){
+    return { scores:{ top:0, right:0, bottom:0, left:0 },
+             counts:{ top:0, right:0, bottom:0, left:0 },
+             firstAt:{ top:0, right:0, bottom:0, left:0 },
+             lastAt:null };
+  }
+  function resetVotes(v){ var fresh = newVoteState();
+    v.scores = fresh.scores; v.counts = fresh.counts;
+    v.firstAt = fresh.firstAt; v.lastAt = null; }
+  function addVote(v, quadrant, now){
+    if (v.lastAt != null){
+      var dt = now - v.lastAt;
+      if (dt > 700){ resetVotes(v); }          /* stale — start over */
+      else if (dt > 0){
+        var decay = Math.exp(-Math.min(dt, 500) / VOTE_TAU_MS);
+        for (var q in v.scores) v.scores[q] *= decay;
+        if (quadrant){
+          if (v.scores[quadrant] < 40){       /* a fresh run at this edge */
+            v.firstAt[quadrant] = now; v.counts[quadrant] = 0;
+          }
+          v.scores[quadrant] += Math.min(dt, 180);
+          v.counts[quadrant]++;
+        }
+      }
+    } else if (quadrant){
+      v.firstAt[quadrant] = now; v.counts[quadrant] = 1;
+      v.scores[quadrant] += 40;
+    }
+    v.lastAt = now;
+  }
+  function voteLeader(v){
+    var best = null, second = 0;
+    for (var q in v.scores){
+      if (!best || v.scores[q] > v.scores[best]){
+        second = best ? v.scores[best] : 0; best = q;
+      } else if (v.scores[q] > second){ second = v.scores[q]; }
+    }
+    return { quadrant:best, score:v.scores[best], second:second,
+             count:v.counts[best], firstAt:v.firstAt[best] };
+  }
+  function voteReady(v, now, scoreMin, elapsedMin, samplesMin){
+    var lead = voteLeader(v);
+    return lead.score >= scoreMin &&
+           lead.score >= lead.second * 2 &&
+           lead.count >= samplesMin &&
+           lead.firstAt && (now - lead.firstAt) >= elapsedMin
+           ? lead.quadrant : null;
+  }
+  /* flat-arming uses the same forgiving accumulation: brief tilts or
+     a not-quite-level table dilute the score instead of restarting
+     a continuous timer, so a moment lying roughly flat arms it */
+  function newFlatState(){ return { score:0, lastAt:null }; }
+  function addFlatSample(f, isFlat, now){
+    if (f.lastAt != null){
+      var dt = now - f.lastAt;
+      if (dt > 700) f.score = 0;
+      else if (dt > 0){
+        f.score *= Math.exp(-Math.min(dt, 500) / 700);
+        if (isFlat) f.score += Math.min(dt, 180);
+      }
+    } else if (isFlat){ f.score += 40; }
+    f.lastAt = now;
+    return f.score;
+  }
+  /* sustained face-down timing for the silent reset: real elapsed
+     milliseconds spent properly face-down, forgiving a wobble gap
+     of up to 350ms (table bump, sensor hiccup) but restarting
+     completely after any real lift or tilt */
+  function newFaceDownState(){ return { score:0, lastDownAt:null }; }
+  function addFaceDownSample(f, isDown, now){
+    if (isDown){
+      if (f.lastDownAt != null && now - f.lastDownAt <= 350){
+        f.score += now - f.lastDownAt;
+      } else {
+        f.score = 0;
+      }
+      f.lastDownAt = now;
+    } else if (f.lastDownAt != null && now - f.lastDownAt > 350){
+      f.score = 0; f.lastDownAt = null;
+    }
+    return f.score;
+  }
+  /* The same proper-acceleration (up) vector derived from
+     DeviceOrientation angles, for browsers that report orientation but
+     not motion. Earth-up expressed in device coordinates is
+     (−sin γ·cos β, sin β, cos γ·cos β), so it agrees with the motion
+     path at every edge: β=90° (top up) gives y ≈ +9.8, γ=−90°
+     (right up) x ≈ +9.8, β=−90° (bottom up) y ≈ −9.8, γ=90°
+     (left up) x ≈ −9.8, flat β=γ=0 gives z ≈ +9.8. */
+  function gravityFromOrientation(beta, gamma){
+    if (beta == null || gamma == null) return null;
+    var b = beta * Math.PI / 180, g = gamma * Math.PI / 180, G = 9.81;
+    return { x: -G * Math.sin(g) * Math.cos(b),
+             y:  G * Math.sin(b),
+             z:  G * Math.cos(g) * Math.cos(b) };
+  }
+  /* if the browser has already auto-rotated the viewport, the envelope
+     needs no counter-rotation of its own */
+  function counterRotation(quadrant){
+    var angle = (typeof window !== "undefined" && window.screen &&
+                 window.screen.orientation &&
+                 typeof window.screen.orientation.angle === "number")
+                ? window.screen.orientation.angle : 0;
+    var r = (PICKUP_ROTATION[quadrant] - angle) % 360;
+    if (r > 180) r -= 360;
+    if (r < -180) r += 360;
+    return r;
+  }
+  /* starting guess for the raw-motion sign: iOS WebKit reports
+     accelerationIncludingGravity inverted (see above), so flip it
+     there; everywhere else the spec sign already points up */
+  function defaultMotionSign(ua, platform, touchPoints){
+    var ios = /iPhone|iPad|iPod/.test(ua || "") ||
+              (platform === "MacIntel" && touchPoints > 1);
+    return ios ? -1 : 1;
+  }
+  /* live self-calibration, so the guess never has to be trusted:
+     dot the raw motion vector with the orientation-derived earth-up
+     vector — strongly negative means the raw vector points down
+     (iOS), strongly positive means it points up (spec/Android),
+     near zero is inconclusive and keeps the current sign */
+  function calibratedMotionSign(dot){
+    if (dot < -40) return -1;
+    if (dot > 40) return 1;
+    return 0;
+  }
+  /* pickup-logic:end */
+  var FLAT_MS = 220;         /* accumulated roughly-flat score that arms the pickup */
+  var PICKUP_SCORE = 460;    /* vote score a settled edge must reach to reveal */
+  var PICKUP_ELAPSED_MS = 450;
+  var PICKUP_SAMPLES = 5;
+  var REMINDER_MS = 4000;    /* upright this long without revealing: nudge + pulse */
+  var SWIPE_MIN = 32;        /* px of travel before a swipe counts — forgiving */
+  var FACE_DOWN_MS = 1500;   /* face-down flat this long after the reveal = silent reset */
+  var RESET_GUARD_MS = 2500; /* no face-down reset this soon after the reveal */
+
+  /* shown only on the performer calibration screen: if this stamp is
+     missing or older, the phone is running a cached copy */
+  var BUILD_VERSION = "build v11-github-reset · 26 Dec 2026";
+  var CALIBRATION_KEY = "colour-prediction-calibration-v1";
+  var CALIBRATION_SCORE = 520;     /* vote score that records the top pickup */
+  var CALIBRATION_ELAPSED_MS = 650;
+  var CALIBRATION_SAMPLES = 6;
+
+  /* the measured pickup offset, persisted on the performer's phone;
+     absent or unreadable storage simply means the default mapping */
+  function loadCalibration(){
+    try {
+      var raw = window.localStorage.getItem(CALIBRATION_KEY);
+      if (!raw) return null;
+      var saved = JSON.parse(raw);
+      if (!saved || typeof saved.steps !== "number") return null;
+      saved.steps = ((saved.steps % 4) + 4) % 4;
+      return saved;
+    } catch (err) { return null; }
+  }
+  function saveCalibration(record){
+    try {
+      window.localStorage.setItem(CALIBRATION_KEY, JSON.stringify(record));
+      return true;
+    } catch (err) { return false; }
+  }
+  function clearCalibration(){
+    try { window.localStorage.removeItem(CALIBRATION_KEY); } catch (err) {}
+  }
+
+  var state = null;
+  /* pickup sensor state: only ever arms while the phone lies flat with
+     the envelope still sealed, so holding it normally can never reveal */
+  var sensor = { armed:false, flat:newFlatState(), votes:newVoteState(),
+                 shownQuadrant:null, shownSince:null,
+                 uprightSince:null, reminderSent:false, reminderTimer:null,
+                 faceDown:newFaceDownState(),
+                 lastQuadrant:null, lastMotionAt:0, permission:"unknown",
+                 motionSign:defaultMotionSign(navigator.userAgent,
+                   navigator.platform, navigator.maxTouchPoints),
+                 signVotes:0, orientVector:null, orientAt:0,
+                 calibration:loadCalibration(),
+                 /* session counters for the calibration diagnostic —
+                    they survive fresh envelopes so a practice run can
+                    be read back: how many arms, reveals, reminders */
+                 diag:{ motion:0, orientation:0, flatArms:0, locks:0,
+                        reminders:0, wobbles:0, swipeFallbacks:0, resets:0,
+                        lastLock:"—", lastQuadrant:"—", source:"—" } };
+  /* performer calibration session; inactive during a performance */
+  var calib = { active:false, phase:"flat", flat:newFlatState(),
+                votes:newVoteState(), pickupSince:null, hinted:false,
+                lastEventAt:0, raw:null, source:"—",
+                sensorQuadrant:null, correctedQuadrant:null, timer:null };
+  var baseRotation = 0;   /* envelope/fish counter-rotation, degrees */
+
+  function calibrationSteps(){
+    return sensor.calibration ? sensor.calibration.steps : 0;
+  }
+
+  function rand(n){
+    if (window.crypto && crypto.getRandomValues){
+      var a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n;
+    }
+    return Math.floor(Math.random() * n);
+  }
+  function fmtTime(d){ return d.toLocaleTimeString([], { hour:"numeric", minute:"2-digit" }); }
+  function fmtSealed(d){
+    return d.toLocaleDateString([], { weekday:"short", day:"numeric", month:"short" }) +
+           " · " + fmtTime(d);
+  }
+  function buzz(pattern){ if (navigator.vibrate) navigator.vibrate(pattern); }
+
+  /* ---- the one fish ---- */
+  function fishSVG(colour, uid){
+    var body = "M118 150 C190 58 330 30 425 88 C470 115 492 135 492 150 " +
+               "C492 165 470 185 425 212 C330 270 190 242 118 150 Z";
+    var ink = "#2b2118";
+    var fillBody = colour ? "url(#body-" + uid + ")" : "#ffffff";
+    var fillDark = colour ? colour.dark : "#ffffff";
+    var stroke = colour ? colour.dark : ink;
+    var detail = colour ? "rgba(255,255,255,.38)" : "rgba(43,33,24,.45)";
+    return '' +
+    '<svg viewBox="0 0 520 300" role="img" aria-label="' +
+      (colour ? "A " + colour.name.toLowerCase() + " fish" : "A fish to colour") + '">' +
+      (colour
+        ? '<defs>' +
+            '<linearGradient id="body-' + uid + '" x1="0" y1="0" x2="0" y2="1">' +
+              '<stop offset="0" stop-color="' + colour.light + '"/>' +
+              '<stop offset=".45" stop-color="' + colour.hex + '"/>' +
+              '<stop offset="1" stop-color="' + colour.dark + '"/>' +
+            '</linearGradient>' +
+            '<clipPath id="clip-' + uid + '"><path d="' + body + '"/></clipPath>' +
+          '</defs>'
+        : '') +
+      /* tail, wagging */
+      '<g class="tail"><path d="M142 150 L48 66 Q72 150 48 234 Z" fill="' + fillDark +
+        '" stroke="' + stroke + '" stroke-width="4" stroke-linejoin="round"/>' +
+        '<path d="M128 150 L66 96 M128 150 L66 204" stroke="' + detail +
+        '" stroke-width="5" stroke-linecap="round" fill="none"/></g>' +
+      /* dorsal and ventral fins */
+      '<path d="M232 82 Q298 16 376 60 Q312 78 258 98 Z" fill="' + fillDark +
+        '" stroke="' + stroke + '" stroke-width="4" stroke-linejoin="round" opacity=".92"/>' +
+      '<path d="M248 224 Q314 286 380 238 Q314 222 262 206 Z" fill="' + fillDark +
+        '" stroke="' + stroke + '" stroke-width="4" stroke-linejoin="round" opacity=".92"/>' +
+      /* body */
+      '<path d="' + body + '" fill="' + fillBody + '" stroke="' + stroke +
+        '" stroke-width="4" stroke-linejoin="round"/>' +
+      (colour
+        ? '<g clip-path="url(#clip-' + uid + ')">' +
+            '<ellipse cx="320" cy="248" rx="200" ry="82" fill="#ffffff" opacity=".20"/>' +
+            '<path d="M252 40 Q224 150 252 262 M316 34 Q290 150 316 268 M378 48 Q356 150 378 254" ' +
+              'stroke="#ffffff" stroke-width="17" fill="none" opacity=".20"/>' +
+            '<path d="M196 108 q22 20 0 42 M196 158 q22 20 0 42 M262 92 q22 20 0 42 ' +
+              'M262 144 q22 20 0 42 M262 196 q22 20 0 42 M330 104 q22 20 0 42 M330 156 q22 20 0 42" ' +
+              'stroke="#ffffff" stroke-width="4" fill="none" opacity=".32" stroke-linecap="round"/>' +
+          '</g>'
+        : '<path d="M252 52 Q228 150 252 250 M316 44 Q294 150 316 258" stroke="' + detail +
+            '" stroke-width="4" fill="none" stroke-linecap="round"/>') +
+      /* gill, cheek, pectoral fin */
+      '<path d="M408 80 Q376 150 408 220" stroke="' + (colour ? colour.dark : ink) +
+        '" stroke-width="5" fill="none" stroke-linecap="round" opacity=".55"/>' +
+      '<circle cx="428" cy="168" r="14" fill="#ffffff" opacity="' + (colour ? ".28" : "0") + '"/>' +
+      '<g class="fin"><path d="M352 162 Q298 182 292 232 Q344 228 366 188 Z" fill="' + fillDark +
+        '" stroke="' + stroke + '" stroke-width="4" stroke-linejoin="round" opacity=".9"/></g>' +
+      /* eye and mouth */
+      '<circle cx="446" cy="126" r="18" fill="#ffffff" stroke="' + ink + '" stroke-width="4"/>' +
+      '<circle cx="450" cy="128" r="9" fill="' + ink + '"/>' +
+      '<circle cx="454" cy="123" r="3.2" fill="#ffffff"/>' +
+      '<path d="M482 160 Q466 174 448 168" stroke="' + ink +
+        '" stroke-width="5" fill="none" stroke-linecap="round"/>' +
+      '<circle cx="472" cy="140" r="3" fill="' + ink + '" opacity=".6"/>' +
+    '</svg>';
+  }
+
+  function show(id){
+    ["stage", "printView", "calibration"].forEach(function(s){
+      document.getElementById(s).classList.toggle("on", s === id);
+    });
+    window.scrollTo(0, 0);
+  }
+
+  function newPerformance(keepRotation){
+    var letters = "ABCDEFGHJKMNPQRSTUVWXYZ";
+    var code = String(1000 + rand(9000)) + "-" +
+               letters[rand(letters.length)] + letters[rand(letters.length)];
+    /* sealed earlier, before the spectator arrived */
+    var sealedAt = new Date(Date.now() - (23 + rand(36)) * 60000 - rand(50) * 1000);
+    state = { code:code, sealedAt:sealedAt, colour:null, revealed:false,
+              revealedAt:0, resetting:false };
+    sensor.armed = false; sensor.flat = newFlatState();
+    resetVotes(sensor.votes); cancelReminder();
+    sensor.uprightSince = null; sensor.reminderSent = false;
+    sensor.lastQuadrant = null;
+    sensor.shownQuadrant = null; sensor.faceDown = newFaceDownState();
+    if (!keepRotation) baseRotation = 0;
+    document.querySelectorAll("[data-code]").forEach(function(el){ el.textContent = "№ " + code; });
+    document.querySelectorAll("[data-sealed]").forEach(function(el){ el.textContent = fmtSealed(sealedAt); });
+    document.querySelectorAll("[data-sealed-short]").forEach(function(el){
+      el.textContent = "sealed " + fmtTime(sealedAt);
+    });
+    document.getElementById("envelope").classList.remove("open", "nudge");
+    var fishStage = document.getElementById("fishStage");
+    fishStage.classList.remove("show", "returning");
+    fishStage.innerHTML = "";
+    var verdict = document.getElementById("verdict");
+    verdict.classList.remove("show");
+    verdict.innerHTML = "";
+    document.getElementById("stage").classList.remove("revealed");
+    settleEnvelope();
+    show("stage");
+  }
+
+  /* the pickup itself is the reveal: the seal breaks, the envelope
+     opens and the one fish of that colour swims out, large */
+  function revealFish(colourId){
+    if (!state || state.revealed) return;
+    state.revealed = true;
+    state.revealedAt = Date.now();
+    state.colour = colourId;
+    sensor.faceDown = newFaceDownState();
+    var c = COLOURS[colourId];
+    sensor.armed = false; resetVotes(sensor.votes); cancelReminder();
+    sensor.uprightSince = null;
+    var fishStage = document.getElementById("fishStage");
+    fishStage.style.setProperty("--fish", c.hex);
+    var bubbles = "";
+    for (var i = 0; i < 16; i++){
+      var size = 6 + Math.random() * 17;
+      bubbles += '<span class="bubble" style="width:' + size.toFixed(0) +
+        'px;height:' + size.toFixed(0) + 'px;left:' +
+        (6 + Math.random() * 88).toFixed(1) + '%;bottom:' +
+        (2 + Math.random() * 34).toFixed(1) + '%;animation-duration:' +
+        (2.4 + Math.random() * 2.4).toFixed(2) + 's;animation-delay:' +
+        (Math.random() * 2.6).toFixed(2) + 's"></span>';
+    }
+    fishStage.innerHTML = '<div class="fish-glow"></div>' +
+      '<div class="fish-swim">' + fishSVG(c, "reveal") + '</div>' + bubbles;
+    var verdict = document.getElementById("verdict");
+    verdict.innerHTML =
+      '<span class="big">The <span style="color:' + c.light + '">' +
+        c.name.toLowerCase() + ' fish</span>.</span>' +
+      '<span class="sub">Seal <strong>№ ' + state.code + '</strong>, sealed ' +
+        '<strong>' + fmtSealed(state.sealedAt) + '</strong> —<br>' +
+        'before you ever chose a colour.</span>';
+    document.getElementById("stage").classList.add("revealed");
+    document.getElementById("envelope").classList.add("open");
+    settleEnvelope();   /* scene rises a little as the heading fades */
+    buzz([35, 70, 35]);
+    setTimeout(function(){
+      fishStage.classList.add("show");
+      verdict.classList.add("show");
+    }, 620);
+  }
+
+  /* swipe fallback: one swipe reveals, same clockwise colour order */
+  function registerSwipe(direction){
+    if (!state || state.revealed) return;
+    /* a swipe always wins over a pending pickup, so a late sensor
+       reveal can never contradict it */
+    if (sensor.armed) sensor.diag.swipeFallbacks++;
+    revealFish(SWIPE[direction]);
+  }
+
+  /* ---- proper reset: spectators get fooled ----
+     Two invisible ways back to a fresh sealed envelope, neither of
+     which looks like operating an app:
+     1. Face-down: after the reveal the performer lays the phone
+        face-down flat for ~1.5s, as if putting it away. The screen
+        faces the table, so nobody sees it silently become a brand
+        new envelope — new seal number, new sealed time. Turning it
+        back over shows a prediction that was "already there".
+     2. Tap the fish: it swims back into the envelope, the flap
+        closes and the wax reseals in front of everyone — a magical
+        reset that reads as part of the trick, and the fallback that
+        works even if motion access was denied.
+     The bottom-right corner long-press remains only as an emergency
+     reset; a normal performance never needs it. */
+  function silentFaceDownReset(){
+    if (!state || !state.revealed || state.resetting) return;
+    sensor.diag.resets++;
+    sensor.faceDown = newFaceDownState();
+    newPerformance();          /* no buzz, no flash — screen faces table */
+  }
+  function magicalReseal(){
+    if (!state || !state.revealed || state.resetting) return;
+    state.resetting = true;
+    var resealing = state;
+    sensor.diag.resets++;
+    sensor.armed = false; resetVotes(sensor.votes); cancelReminder();
+    sensor.faceDown = newFaceDownState();
+    var fishStage = document.getElementById("fishStage");
+    var verdict = document.getElementById("verdict");
+    verdict.classList.remove("show");
+    fishStage.classList.remove("show");
+    fishStage.classList.add("returning");   /* fish swims back inside */
+    buzz(18);
+    setTimeout(function(){
+      if (state !== resealing) return;
+      document.getElementById("envelope").classList.remove("open");
+    }, 620);                                 /* flap closes, wax reseals */
+    setTimeout(function(){
+      if (state !== resealing) return;
+      document.getElementById("stage").classList.remove("revealed");
+    }, 980);                                 /* heading returns */
+    setTimeout(function(){
+      if (state !== resealing) return;
+      /* fresh seal number and time appear only once the envelope is
+         fully closed again, keeping the scene facing the audience */
+      newPerformance(true);
+    }, 1500);
+  }
+  document.getElementById("fishStage").addEventListener("click", function(){
+    magicalReseal();
+  });
+
+  /* ---- handling the envelope ----
+     A short swipe anywhere on the screen while talking — up, right,
+     down or left, clockwise for red, blue, green, yellow — reveals
+     that fish. The envelope shifts and tilts a little with the
+     gesture, exactly as real paper being handled would, so the
+     movement itself says nothing. Normally the pickup does it and
+     no swipe is ever needed. */
+  var seal = document.getElementById("seal");
+  var envelope = document.getElementById("envelope");
+  var envWrap = document.getElementById("envWrap");
+  var gesture = null;
+
+  function stageOn(){ return document.getElementById("stage").classList.contains("on"); }
+  function clamp(v, max){ return Math.max(-max, Math.min(max, v)); }
+
+  function envelopeScale(){
+    var m = ((baseRotation % 180) + 180) % 180;
+    return m === 90 ? 0.84 : 1;   /* sideways scene shrinks to fit */
+  }
+  function followEnvelope(dx, dy){
+    envelope.style.transition = "none";
+    envelope.style.transform =
+      "translate(" + clamp(dx * 0.09, 11).toFixed(1) + "px," +
+                     clamp(dy * 0.09, 9).toFixed(1) + "px) " +
+      "rotate(" + clamp(dx * 0.012, 1.1).toFixed(2) + "deg)";
+  }
+  function settleEnvelope(){
+    envelope.style.transition = "";
+    envelope.style.transform = "";
+    var lift = state && state.revealed ? -56 : 0;
+    envWrap.style.transform =
+      "translateY(" + lift + "px) rotate(" + baseRotation + "deg) " +
+      "scale(" + envelopeScale() + ")";
+  }
+  function setBaseRotation(deg){
+    /* take the equivalent angle nearest the current one, so turning
+       the phone from e.g. bottom-up to left-up turns the scene the
+       short 90° way it physically turned, never a 270° spin back */
+    while (deg - baseRotation > 180) deg -= 360;
+    while (deg - baseRotation < -180) deg += 360;
+    if (deg === baseRotation) return;
+    baseRotation = deg;
+    settleEnvelope();   /* CSS transition turns it like paper */
+  }
+  function swipeDirection(dx, dy){
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_MIN) return null;
+    if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? "right" : "left";
+    return dy > 0 ? "down" : "up";
+  }
+
+  document.addEventListener("pointerdown", function(e){
+    if (!stageOn() || !state || state.revealed || state.resetting || gesture) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    /* the seal and the performer corners have their own jobs */
+    if (e.target.closest &&
+        e.target.closest("#seal, #fishStage, #resetCorner, #freshCorner, #printCorner")) return;
+    gesture = { id:e.pointerId, x:e.clientX, y:e.clientY, registered:false };
+  });
+  document.addEventListener("pointermove", function(e){
+    if (!gesture || e.pointerId !== gesture.id) return;
+    e.preventDefault();
+    var dx = e.clientX - gesture.x, dy = e.clientY - gesture.y;
+    followEnvelope(dx, dy);
+    if (!gesture.registered){
+      var dir = swipeDirection(dx, dy);
+      if (dir){ gesture.registered = true; registerSwipe(dir); }
+    }
+  }, { passive:false });
+  function endGesture(e, allowRegister){
+    if (!gesture || e.pointerId !== gesture.id) return;
+    /* a fast flick may cross the threshold between move events */
+    if (allowRegister && !gesture.registered){
+      var dir = swipeDirection(e.clientX - gesture.x, e.clientY - gesture.y);
+      if (dir) registerSwipe(dir);
+    }
+    gesture = null;
+    settleEnvelope();
+  }
+  document.addEventListener("pointerup", function(e){ endGesture(e, true); });
+  document.addEventListener("pointercancel", function(e){ endGesture(e, false); });
+  window.addEventListener("blur", function(){ gesture = null; settleEnvelope(); });
+  /* belt and braces against scrolling or pull-to-refresh mid-performance */
+  document.addEventListener("touchmove", function(e){
+    if (stageOn()) e.preventDefault();
+  }, { passive:false });
+
+  /* ---- the reveal: picking the phone up ----
+     The envelope shows while the phone lies flat, face up or face down.
+     Lying flat arms the pickup; the edge the performer then holds at
+     the top — top red, right blue, bottom green, left yellow — is the
+     reveal: once the phone is upright and settled the envelope opens
+     and that colour fish swims out. The scene counter-rotates
+     throughout so it always faces the audience upright, exactly like
+     ordinary auto-rotate, and keeps doing so after the reveal as the
+     phone is turned back to a normal hold. If the sensor is
+     unavailable or permission is denied, nothing here ever fires and
+     one swipe reveals instead. */
+  /* ---- performer calibration ----
+     Setup only, via the bottom-left long-press. The performer lays
+     the phone flat, then picks it up with the TOP edge highest and
+     holds still; the raw vector and the quadrant the sensor reports
+     for that known position are recorded, and the quarter-turn
+     offset mapping it back to "top" is saved on the device and
+     applied to every pickup from then on. Nothing here is ever
+     shown on the audience screen. */
+  function screenAngle(){
+    if (window.screen && window.screen.orientation &&
+        typeof window.screen.orientation.angle === "number")
+      return window.screen.orientation.angle;
+    return typeof window.orientation === "number" ? window.orientation : 0;
+  }
+  function fmtNum(v){ return v == null ? "—" : (Math.round(v * 10) / 10).toFixed(1); }
+  function offsetLabel(steps){
+    if (!steps) return "0° (default mapping)";
+    var deg = steps * 90; if (deg > 180) deg -= 360;
+    return (deg > 0 ? "+" : "") + deg + "°";
+  }
+  function webviewSuspected(){
+    var ua = navigator.userAgent || "";
+    if (/FBAN|FBAV|Instagram|WhatsApp|Line\/|MicroMessenger/i.test(ua)) return true;
+    /* genuine iOS Safari carries a Safari/ token; most in-app
+       webviews on iPhone do not */
+    return /iPhone|iPad|iPod/.test(ua) && !/Safari\//.test(ua);
+  }
+  function renderDiagnostic(){
+    var el = document.getElementById("calibDiag");
+    if (!el) return;
+    var saved = sensor.calibration;
+    var d = sensor.diag;
+    var lines = [];
+    if (calib.raw){
+      lines.push("raw " + (calib.source === "motion" ? "x/y/z" : "β/γ/α") +
+                 ": <b>" + fmtNum(calib.raw.x) + " / " +
+                 fmtNum(calib.raw.y) + " / " + fmtNum(calib.raw.z) +
+                 "</b> (" + calib.source + ")");
+    } else {
+      lines.push("raw x/y/z: <b>no sensor data yet</b>");
+    }
+    lines.push("sensor quadrant: <b>" + (calib.sensorQuadrant || "— (flat/diagonal)") +
+               "</b> · corrected: <b>" + (calib.correctedQuadrant || "—") + "</b>");
+    lines.push("screen angle: <b>" + screenAngle() + "°</b> · motion sign: <b>" +
+               (sensor.motionSign < 0 ? "−1 (iOS)" : "+1") + "</b>");
+    lines.push("applied offset: <b>" + offsetLabel(calibrationSteps()) + "</b>");
+    lines.push(saved
+      ? "saved calibration: <b>top read as “" + saved.sensorQuadrant +
+        "”</b>" + (saved.savedAt ? " · " + saved.savedAt : "")
+      : "saved calibration: <b>none — default mapping in use</b>");
+    var lead = voteLeader(calib.active ? calib.votes : sensor.votes);
+    lines.push("events: motion <b>" + d.motion + "</b> · orientation <b>" +
+               d.orientation + "</b> · using <b>" + d.source + "</b>" +
+               (calib.lastEventAt
+                 ? " · last <b>" + Math.max(0, Math.round((Date.now() - calib.lastEventAt) / 100) / 10) + "s ago</b>"
+                 : ""));
+    lines.push("counts: flat-arms <b>" + d.flatArms + "</b> · pickup reveals <b>" +
+               d.locks + "</b> · reminders <b>" + d.reminders +
+               "</b> · wobbles forgiven <b>" + d.wobbles +
+               "</b> · swipe fallbacks <b>" + d.swipeFallbacks +
+               "</b> · resets <b>" + d.resets + "</b>");
+    lines.push("last quadrant: <b>" + d.lastQuadrant + "</b> · last reveal: <b>" +
+               d.lastLock + "</b> · vote leader: <b>" +
+               (lead.score > 30 ? lead.quadrant + " " + Math.round(lead.score) : "—") +
+               "</b> · armed: <b>" + (sensor.armed ? "yes" : "no") + "</b>");
+    lines.push(webviewSuspected()
+      ? "browser: <b>in-app webview suspected — motion may be throttled; " +
+        "open in Safari / GitHub home-screen copy</b>"
+      : "browser: <b>Safari-like — motion route OK</b>");
+    el.innerHTML = lines.join("<br>");
+  }
+  function setCalibText(stepHTML, status, ok){
+    if (stepHTML != null) document.getElementById("calibStep").innerHTML = stepHTML;
+    var s = document.getElementById("calibStatus");
+    s.textContent = status;
+    s.classList.toggle("ok", !!ok);
+  }
+  function startCalibrationPhase(){
+    calib.phase = "flat"; calib.flat = newFlatState();
+    resetVotes(calib.votes); calib.pickupSince = null; calib.hinted = false;
+    setCalibText("1. Lay the phone <strong>flat</strong>, face up.",
+                 "Waiting for the phone to lie flat…", false);
+    renderDiagnostic();
+  }
+  function enterCalibration(){
+    calib.active = true;
+    calib.raw = null; calib.sensorQuadrant = null;
+    calib.correctedQuadrant = null; calib.lastEventAt = Date.now();
+    document.getElementById("buildStamp").textContent = BUILD_VERSION;
+    document.getElementById("calibPermissionBtn").style.display =
+      needsSensorPermission() ? "block" : "none";
+    show("calibration");
+    startCalibrationPhase();
+    if (calib.timer) clearInterval(calib.timer);
+    calib.timer = setInterval(function(){
+      renderDiagnostic();
+      if (calib.active && calib.phase !== "saved" &&
+          Date.now() - calib.lastEventAt > 3000 && !calib.raw){
+        setCalibText(null, needsSensorPermission()
+          ? "No sensor data yet — tap “Allow motion access” above."
+          : "No sensor data yet — this browser may not share motion; " +
+            "the fish can still be revealed by swipe.", false);
+      }
+    }, 600);
+  }
+  function exitCalibration(freshEnvelope){
+    calib.active = false;
+    if (calib.timer){ clearInterval(calib.timer); calib.timer = null; }
+    if (freshEnvelope) newPerformance(); else show("stage");
+  }
+  function finishCalibration(sensorQuadrant, sensorX, sensorY, z){
+    var steps = calibrationStepsFor(sensorQuadrant);
+    var record = {
+      steps: steps,
+      sensorQuadrant: sensorQuadrant,
+      raw: calib.raw ? { x:calib.raw.x, y:calib.raw.y, z:calib.raw.z } : null,
+      vector: { x:sensorX, y:sensorY, z:z },
+      source: calib.source,
+      screenAngle: screenAngle(),
+      savedAt: new Date().toLocaleString(),
+      build: BUILD_VERSION
+    };
+    var persisted = saveCalibration(record);
+    sensor.calibration = record;
+    calib.phase = "saved"; resetVotes(calib.votes);
+    buzz([20, 55, 20]);
+    setCalibText("Saved. <strong>Top edge highest now reveals the red fish.</strong>",
+      "Your top pickup read as “" + sensorQuadrant + "”, so an offset of " +
+      offsetLabel(steps) + " is now applied to every pickup" +
+      (persisted ? " and saved on this phone." :
+                   " for this session — saving on this phone failed, " +
+                   "so recalibrate after reopening the page.") +
+      " Tap “Done — fresh envelope”, then test a top pickup.",
+      true);
+    renderDiagnostic();
+  }
+  function isFlatVector(x, y, z){
+    /* roughly flat FACE-UP is flat enough to arm a pickup — a table,
+       a book, a hand resting it down; exact level was one reason
+       arming came and went. Face-down deliberately does NOT arm:
+       face-down is the silent reset, and arming there would reveal
+       a fish merely from turning the phone back over afterwards. */
+    return Math.sqrt(x * x + y * y) <= 4.3 && z >= 6.6;
+  }
+  function isFaceDownVector(x, y, z){
+    /* deliberately stricter than face-up arming: properly flat on
+       the table, screen down (earth-up z strongly negative, almost
+       nothing in-plane). A phone being picked up, tilted, pocketed
+       at an angle or flashed face-down mid-swing never reads as
+       this, and it must be sustained for FACE_DOWN_MS besides. */
+    return Math.sqrt(x * x + y * y) <= 3.4 && z <= -8.0;
+  }
+  function handleCalibrationSample(sensorX, sensorY, z){
+    var now = Date.now();
+    var magnitude = Math.sqrt(sensorX * sensorX + sensorY * sensorY + z * z);
+    calib.sensorQuadrant = quadrantFromGravity(sensorX, sensorY);
+    var rotated = rotateSensorVector(sensorX, sensorY, calibrationSteps());
+    calib.correctedQuadrant = quadrantFromGravity(rotated.x, rotated.y);
+    if (calib.phase === "flat"){
+      if (addFlatSample(calib.flat, isFlatVector(sensorX, sensorY, z), now) >= FLAT_MS){
+        calib.phase = "pickup"; resetVotes(calib.votes);
+        calib.pickupSince = null; calib.hinted = false;
+        buzz(12);
+        setCalibText("2. Pick up the phone with the <strong>TOP edge " +
+                     "highest</strong> and hold still.",
+                     "Hold it there — recording what the sensor reads…", false);
+      }
+    } else if (calib.phase === "pickup"){
+      var usable = calib.sensorQuadrant && magnitude > 7 && magnitude < 12.8;
+      addVote(calib.votes, usable ? calib.sensorQuadrant : null, now);
+      if (usable && !calib.pickupSince) calib.pickupSince = now;
+      var ready = voteReady(calib.votes, now, CALIBRATION_SCORE,
+                            CALIBRATION_ELAPSED_MS, CALIBRATION_SAMPLES);
+      if (ready){
+        finishCalibration(ready, sensorX, sensorY, z);
+      } else {
+        var lead = voteLeader(calib.votes);
+        if (calib.pickupSince && !calib.hinted &&
+            now - calib.pickupSince > 5000){
+          calib.hinted = true;
+          setCalibText(null, "Still settling — hold the TOP edge highest, " +
+                       "a little steadier and less diagonal. If it never " +
+                       "settles here, motion is likely throttled in this " +
+                       "browser: open the page in Safari instead.", false);
+        } else if (lead.score > 60){
+          setCalibText(null, "Holding… sensor reads “" + lead.quadrant +
+                       "” — keep still (" +
+                       Math.min(100, Math.round(lead.score / CALIBRATION_SCORE * 100)) +
+                       "% settled). Small wobbles are forgiven.", false);
+        } else {
+          setCalibText(null, "Hold the TOP edge highest and keep still…", false);
+        }
+      }
+    }
+    if (now - (calib.lastDiag || 0) > 150){
+      calib.lastDiag = now;
+      renderDiagnostic();
+    }
+  }
+
+  function cancelReminder(){
+    if (sensor.reminderTimer){ clearTimeout(sensor.reminderTimer); sensor.reminderTimer = null; }
+  }
+  /* upright for 4s with no reveal: two tiny paper shifts (and a soft
+     double-pulse where vibration exists — iPhone Safari has none, so
+     the nudge is the real signal) telling the performer to swipe the
+     colour in. Fires once per pickup attempt, and on a timer, so it
+     still arrives if the sensor stream itself has stalled. */
+  function scheduleReminder(){
+    cancelReminder();
+    sensor.reminderTimer = setTimeout(function(){
+      sensor.reminderTimer = null;
+      if (calib.active || !state || state.revealed || !stageOn() ||
+          !sensor.armed || !sensor.uprightSince || sensor.reminderSent) return;
+      sensor.reminderSent = true;
+      sensor.diag.reminders++;
+      buzz([12, 90, 12]);
+      envelope.classList.remove("nudge");
+      void envelope.offsetWidth;              /* restart the animation */
+      envelope.classList.add("nudge");
+      setTimeout(function(){ envelope.classList.remove("nudge"); }, 750);
+    }, REMINDER_MS);
+  }
+  function registerPickup(quadrant){
+    if (!state || state.revealed) return;
+    sensor.diag.locks++;
+    sensor.diag.lastLock = quadrant + " → " + PICKUP[quadrant] + " fish";
+    revealFish(PICKUP[quadrant]);
+  }
+  function handleGravity(sensorX, sensorY, z, raw, source){
+    calib.lastEventAt = Date.now();
+    if (calib.active){
+      calib.raw = raw || { x:sensorX, y:sensorY, z:z };
+      calib.source = source || "sensor";
+      handleCalibrationSample(sensorX, sensorY, z);
+      return;
+    }
+    if (!state || !stageOn()) return;
+    /* the measured calibration offset (zero until calibrated) from
+       the sensor frame to the physical edges, applied here and
+       nowhere else, so the quadrant, the revealed colour and the
+       scene counter-rotation all agree on which edge is really
+       at the top */
+    var rotated = rotateSensorVector(sensorX, sensorY, calibrationSteps());
+    var x = rotated.x, y = rotated.y;
+    var now = Date.now();
+    var plane = Math.sqrt(x * x + y * y);
+    var quadrant = quadrantFromGravity(x, y);
+    if (quadrant) sensor.diag.lastQuadrant = quadrant;
+    /* silent face-down reset — only ever after a reveal, never
+       during a pickup (before the reveal state.revealed is false,
+       so laying it face-down then can do nothing), never in the
+       first moments after the reveal while the phone may still be
+       moving, and only after a sustained, properly-flat face-down
+       hold. The accumulator forgives a tiny table wobble but any
+       real lift or tilt drains it fast. */
+    if (state.revealed && !state.resetting &&
+        now - state.revealedAt >= RESET_GUARD_MS){
+      var downScore = addFaceDownSample(sensor.faceDown,
+                                    isFaceDownVector(x, y, z), now);
+      if (isFaceDownVector(x, y, z) && downScore >= FACE_DOWN_MS){
+        silentFaceDownReset();
+        return;
+      }
+    } else if (sensor.faceDown.score){
+      sensor.faceDown = newFaceDownState();
+    }
+    /* lying roughly flat arms the pickup (accumulated, forgiving);
+       laying it flat again also clears any half-built vote and the
+       reminder, so a fresh pickup attempt starts clean. After the
+       reveal, flat simply settles the fish upright again. */
+    var flatScore = addFlatSample(sensor.flat, isFlatVector(x, y, z), now);
+    if (isFlatVector(x, y, z) && flatScore >= FLAT_MS){
+      if (!state.revealed && !sensor.armed){
+        sensor.armed = true;
+        sensor.diag.flatArms++;
+      }
+      if (sensor.uprightSince){
+        sensor.uprightSince = null; sensor.reminderSent = false;
+        cancelReminder();
+      }
+      resetVotes(sensor.votes);
+      sensor.lastQuadrant = null;
+      setBaseRotation(0);
+    }
+    /* scene stays upright for the audience, tracking the held edge —
+       before the reveal and after it, so turning the phone back to a
+       normal hold turns the fish upright with it */
+    if (quadrant){
+      if (sensor.shownQuadrant !== quadrant){
+        sensor.shownQuadrant = quadrant; sensor.shownSince = now;
+      } else if (now - sensor.shownSince >= 220){
+        setBaseRotation(counterRotation(quadrant));
+      }
+    } else if (plane < 4){
+      sensor.shownQuadrant = null;
+    }
+    /* reveal only from an armed, settled pickup, by vote (see
+       addVote): wobbles, diagonal moments, hand-shake magnitude
+       spikes and throttled events dilute the leader instead of
+       restarting a hold timer, while a quadrant flashed through
+       mid-swing can never reach the threshold with the required
+       margin, samples and elapsed time */
+    if (!sensor.armed || state.revealed) return;
+    var magnitude = Math.sqrt(x * x + y * y + z * z);
+    var usable = quadrant && magnitude > 7 && magnitude < 12.8 &&
+                 !isFlatVector(x, y, z);
+    if (usable){
+      if (!sensor.uprightSince){
+        sensor.uprightSince = now; sensor.reminderSent = false;
+        scheduleReminder();
+      }
+      if (sensor.lastQuadrant && sensor.lastQuadrant !== quadrant &&
+          voteLeader(sensor.votes).score > 80)
+        sensor.diag.wobbles++;
+      sensor.lastQuadrant = quadrant;
+    } else if (sensor.lastQuadrant && voteLeader(sensor.votes).score > 80 &&
+               !isFlatVector(x, y, z)){
+      sensor.diag.wobbles++;          /* a diagonal/shaken moment, forgiven */
+      sensor.lastQuadrant = null;
+    }
+    addVote(sensor.votes, usable ? quadrant : null, now);
+    var ready = voteReady(sensor.votes, now, PICKUP_SCORE,
+                          PICKUP_ELAPSED_MS, PICKUP_SAMPLES);
+    if (ready) registerPickup(ready);
+  }
+  window.addEventListener("devicemotion", function(e){
+    var g = e.accelerationIncludingGravity;
+    if (!g || g.x == null || g.y == null) return;
+    sensor.diag.motion++; sensor.diag.source = "motion";
+    sensor.lastMotionAt = Date.now();
+    var z = g.z || 0;
+    /* self-calibrate the raw sign against the orientation stream
+       while both are live; a few consistent opposing samples flip
+       it, long before any pickup can arm and reveal. Guard: once the
+       pickup is armed (phone flat, envelope sealed) the sign is
+       frozen, so a stray mid-pickup sample can never flip the
+       vector, reset the votes and reveal a different edge; and
+       this only ever sets the sign — the quarter-turn axis offset
+       is handled solely by rotateSensorVector, never here */
+    if (!sensor.armed && !(calib.active && calib.phase !== "flat") &&
+        sensor.orientVector && Date.now() - sensor.orientAt < 600){
+      var o = sensor.orientVector;
+      var wanted = calibratedMotionSign(g.x * o.x + g.y * o.y + z * o.z);
+      if (wanted && wanted !== sensor.motionSign){
+        if (++sensor.signVotes >= 4){
+          sensor.motionSign = wanted;
+          sensor.signVotes = 0;
+          resetVotes(sensor.votes); resetVotes(calib.votes);
+          sensor.shownQuadrant = null;
+        }
+      } else if (wanted){
+        sensor.signVotes = 0;
+      }
+    }
+    /* normalise to earth-up (iOS raw values point down); the raw
+       values ride along only for the calibration diagnostic/record */
+    handleGravity(sensor.motionSign * g.x,
+                  sensor.motionSign * g.y,
+                  sensor.motionSign * z,
+                  { x:g.x, y:g.y, z:z }, "motion");
+  });
+  window.addEventListener("deviceorientation", function(e){
+    var g = gravityFromOrientation(e.beta, e.gamma);
+    if (!g) return;
+    sensor.diag.orientation++;
+    sensor.orientVector = g;         /* always kept for sign calibration */
+    sensor.orientAt = Date.now();
+    /* orientation is the fallback stream whenever motion is not
+       currently flowing — not only if motion has never been seen,
+       since a webview may deliver a few motion events and then
+       throttle them away while orientation keeps coming */
+    if (Date.now() - sensor.lastMotionAt > 700){
+      sensor.diag.source = "orientation";
+      handleGravity(g.x, g.y, g.z,
+                    { x:e.beta, y:e.gamma, z:e.alpha }, "orientation β/γ/α");
+    }
+  });
+  /* a hidden page must not resume with half-built votes or a stale
+     flat score and reveal from samples taken minutes apart */
+  document.addEventListener("visibilitychange", function(){
+    if (document.hidden){
+      resetVotes(sensor.votes); resetVotes(calib.votes);
+      sensor.flat = newFlatState(); calib.flat = newFlatState();
+      sensor.faceDown = newFaceDownState();
+      sensor.uprightSince = null; cancelReminder();
+    }
+  });
+
+  /* iOS asks before sharing motion/orientation. The performer grants it
+     once, during setup — never in front of the audience. */
+  function needsSensorPermission(){
+    if (sensor.permission === "granted") return false;
+    return (typeof DeviceMotionEvent !== "undefined" &&
+            typeof DeviceMotionEvent.requestPermission === "function") ||
+           (typeof DeviceOrientationEvent !== "undefined" &&
+            typeof DeviceOrientationEvent.requestPermission === "function");
+  }
+  function requestSensorPermission(){
+    /* ask for each stream independently: one denial or rejection
+       must not prevent the other from being requested, since either
+       stream alone can drive the pickup */
+    var asks = [];
+    function ask(ctor){
+      if (typeof ctor !== "undefined" &&
+          typeof ctor.requestPermission === "function"){
+        asks.push(Promise.resolve()
+          .then(function(){ return ctor.requestPermission(); })
+          .catch(function(){ return "denied"; }));
+      }
+    }
+    ask(typeof DeviceOrientationEvent !== "undefined" ? DeviceOrientationEvent : undefined);
+    ask(typeof DeviceMotionEvent !== "undefined" ? DeviceMotionEvent : undefined);
+    if (!asks.length){ sensor.permission = "granted"; return Promise.resolve("granted"); }
+    return Promise.all(asks).then(function(results){
+      var result = results.indexOf("granted") >= 0 ? "granted" : "denied";
+      sensor.permission = result;   /* denied: pickup never arms; swipe remains */
+      return result;
+    });
+  }
+
+  /* tapping the seal does nothing to the audience — during setup it is
+     simply the natural place to grant motion access if iOS asks */
+  seal.addEventListener("pointerdown", function(e){
+    e.preventDefault();
+    if (state && state.revealed) return;
+    seal.classList.add("pressing");
+    if (needsSensorPermission()) requestSensorPermission();
+  });
+  ["pointerup", "pointerleave", "pointercancel"].forEach(function(ev){
+    seal.addEventListener(ev, function(){ seal.classList.remove("pressing"); });
+  });
+  seal.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+  document.addEventListener("contextmenu", function(e){
+    if (document.getElementById("stage").classList.contains("on")) e.preventDefault();
+  });
+
+  /* ---- discreet performer corners ---- */
+  function longPressCorner(id, ms, action){
+    var el = document.getElementById(id), timer = null;
+    el.addEventListener("pointerdown", function(){
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(function(){ timer = null; action(); }, ms);
+    });
+    ["pointerup", "pointerleave", "pointercancel"].forEach(function(ev){
+      el.addEventListener(ev, function(){ if (timer) clearTimeout(timer); timer = null; });
+    });
+    el.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+  }
+  /* bottom-left: performer setup — long-press enters pickup
+     calibration (with the one-time iOS motion permission request
+     first, granted before any audience is watching) */
+  longPressCorner("resetCorner", 1200, function(){
+    buzz([20, 40, 20]);
+    if (needsSensorPermission()){
+      requestSensorPermission().then(function(){ enterCalibration(); });
+    } else {
+      enterCalibration();
+    }
+  });
+  /* bottom-right: reset — a fresh sealed envelope for the next spectator */
+  longPressCorner("freshCorner", 900, function(){
+    buzz([20, 40, 20]);
+    if (calib.active) exitCalibration(true);
+    else newPerformance();
+  });
+  /* top-right: the printable colouring sheet */
+  longPressCorner("printCorner", 1500, function(){
+    buzz(20);
+    document.getElementById("sheetPaper").innerHTML = fishSVG(null, "sheet");
+    show("printView");
+  });
+
+  /* calibration screen controls — performer only */
+  document.getElementById("calibPermissionBtn").addEventListener("click", function(){
+    requestSensorPermission().then(function(result){
+      document.getElementById("calibPermissionBtn").style.display =
+        needsSensorPermission() ? "block" : "none";
+      setCalibText(null, result === "granted"
+        ? "Motion access granted — lay the phone flat to begin."
+        : "Motion access was not granted; pickup cannot calibrate, " +
+          "but the fish can still be revealed by swipe.", result === "granted");
+    });
+  });
+  document.getElementById("calibDoneBtn").addEventListener("click", function(){
+    buzz([20, 40, 20]);
+    exitCalibration(true);   /* fresh envelope, calibration applied */
+  });
+  document.getElementById("calibRedoBtn").addEventListener("click", function(){
+    startCalibrationPhase();
+  });
+  document.getElementById("calibDefaultBtn").addEventListener("click", function(){
+    clearCalibration();
+    sensor.calibration = null;
+    startCalibrationPhase();
+    setCalibText(null, "Saved calibration cleared — default mapping " +
+                 "(top red, right blue, bottom green, left yellow) is in use. " +
+                 "Lay the phone flat to calibrate again, or tap Done.",
+                 false);
+  });
+  document.getElementById("calibBackBtn").addEventListener("click", function(){
+    exitCalibration(false);
+  });
+
+  document.getElementById("backBtn").addEventListener("click", function(){ show("stage"); });
+  document.getElementById("downloadBtn").addEventListener("click", function(){
+    var svg = fishSVG(null, "download")
+      .replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="600" ')
+      .replace(/(<svg[^>]*>)/, '$1<rect width="520" height="300" fill="#ffffff"/>');
+    var blob = new Blob(['<?xml version="1.0" encoding="UTF-8"?>\n' + svg],
+      { type:"image/svg+xml" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "fish-colouring-sheet.svg";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+  });
+
+  /* keep the screen awake while performing — a dimming or locking
+     screen mid-trick breaks the spell. Granted on the performer's
+     first setup tap (browsers require a gesture) and re-acquired
+     whenever the page becomes visible again; harmless if unsupported. */
+  var wakeLock = null;
+  function keepAwake(){
+    if (!navigator.wakeLock || wakeLock) return;
+    navigator.wakeLock.request("screen").then(function(lock){
+      wakeLock = lock;
+      lock.addEventListener("release", function(){ wakeLock = null; });
+    }).catch(function(){});
+  }
+  document.addEventListener("pointerdown", keepAwake);
+  document.addEventListener("visibilitychange", function(){
+    if (!document.hidden) keepAwake();
+  });
+
+  newPerformance();
+})();
+</script>
+</body>
+</html>
