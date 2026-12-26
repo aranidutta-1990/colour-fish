@@ -53,8 +53,7 @@
   }
   main{ position:relative; max-width:640px; margin:0 auto; padding:28px 18px 40px; }
   section{ display:none; }
-  section.on{ display:block; animation:rise .55s ease both; }
-  @keyframes rise{ from{opacity:0; transform:translateY(14px)} to{opacity:1; transform:none} }
+  section.on{ display:block; }
   h1,h2{ font-family:"Playfair Display", Georgia, serif; text-align:center; margin:0; line-height:1.15; }
   h1{ font-size:clamp(32px,8.5vw,46px); font-weight:800; }
   h1 em, h2 em{ color:var(--gold2); }
@@ -67,11 +66,10 @@
   /* ---------- the sealed envelope: the only thing the audience sees ---------- */
   .env-wrap{
     display:flex; flex-direction:column; align-items:center; margin-top:34px;
-    /* counter-rotates as the phone is picked up, so the envelope — and
-       later the fish — always faces the audience upright, exactly like
-       ordinary auto-rotate */
-    transition:transform .55s cubic-bezier(.25,.9,.3,1.15);
-    will-change:transform;
+    /* counter-rotation is instant and stepped — no transition — so the
+       envelope never visibly tilts or swings while the phone is picked
+       up; it simply stays upright facing the audience, exactly like
+       ordinary auto-rotate snapping to the new orientation */
   }
   .env-scene{ position:relative; width:min(430px,93vw); aspect-ratio:1.5; }
   .envelope{
@@ -82,16 +80,10 @@
       linear-gradient(180deg,#f6ecd4,#eadfc2);
     box-shadow:0 28px 56px rgba(0,0,0,.55), 0 4px 14px rgba(0,0,0,.4), inset 0 0 0 1px rgba(120,90,40,.35);
     color:var(--paper-ink);
-    will-change:transform;
   }
-  /* two tiny shifts of the paper — the performer's quiet signal that a
-     pickup has not locked and the colour should go in by swipe instead;
-     to the audience it is just the envelope settling */
-  .envelope.nudge{ animation:paperNudge .65s ease; }
-  @keyframes paperNudge{
-    0%,100%{ transform:none; } 25%{ transform:translateY(-4px); }
-    50%{ transform:none; } 75%{ transform:translateY(-4px); }
-  }
+  /* the envelope never moves on its own: no tilt, shift or nudge of
+     any kind, during pickup, swipe or otherwise — any visible paper
+     movement would give the handling away */
   .envelope .flap{
     position:absolute; inset:0 0 auto 0; height:52%; z-index:3; pointer-events:none;
     background:linear-gradient(180deg,#f1e4c6,#e2d2ab);
@@ -126,7 +118,6 @@
   }
   .wax::after{ content:""; position:absolute; inset:13px; border:1.5px solid rgba(243,217,160,.55); border-radius:50%; pointer-events:none; }
   .wax svg{ width:74px; height:auto; pointer-events:none; }
-  .wax.pressing{ transform:translate(-50%,-50%) rotate(-8deg) scale(.965); }
   .envelope.open .wax{ transform:translate(-50%,-50%) rotate(-8deg) scale(1.45); opacity:0; pointer-events:none; }
 
   /* ---------- the fish ---------- */
@@ -321,11 +312,15 @@
       showing the sealed envelope. The spectator names a colour. Simply pick
       the phone up holding that colour's edge highest and hold about a second —
       <strong>top edge red, right edge blue, bottom edge green, left edge
-      yellow</strong> — and the envelope opens by itself and that colour fish
-      swims out. That pickup is the whole trick; nothing else to touch.</p>
+      yellow</strong>. That secretly locks the colour; the envelope stays
+      sealed and perfectly still, nothing shows. Then, when ready,
+      <strong>tap the wax seal</strong> — only then does the envelope open
+      and that colour fish swim out. Tapping the seal before the pickup
+      does nothing.</p>
     <p class="fineprint"><strong>Fallback:</strong> if the pickup has not
-      revealed within 4 seconds the envelope nudges twice — just swipe instead:
-      up red, right blue, down green, left yellow. A swipe always works and
+      locked within a few seconds, just swipe instead:
+      up red, right blue, down green, left yellow — that locks the colour
+      secretly, then tap the seal to reveal. A swipe always works and
       always wins over a pending pickup.</p>
     <p class="fineprint"><strong>Reset — spectators see nothing:</strong>
       after the reveal, simply lay the phone <strong>face-down flat for
@@ -583,14 +578,14 @@
   var PICKUP_SCORE = 460;    /* vote score a settled edge must reach to reveal */
   var PICKUP_ELAPSED_MS = 450;
   var PICKUP_SAMPLES = 5;
-  var REMINDER_MS = 4000;    /* upright this long without revealing: nudge + pulse */
+  var REMINDER_MS = 4000;    /* upright this long without revealing: soft pulse cue to swipe */
   var SWIPE_MIN = 32;        /* px of travel before a swipe counts — forgiving */
   var FACE_DOWN_MS = 1500;   /* face-down flat this long after the reveal = silent reset */
   var RESET_GUARD_MS = 2500; /* no face-down reset this soon after the reveal */
 
   /* shown only on the performer calibration screen: if this stamp is
      missing or older, the phone is running a cached copy */
-  var BUILD_VERSION = "build v11-github-reset · 26 Dec 2026";
+  var BUILD_VERSION = "build v13-seal-reveal · 26 Dec 2026";
   var CALIBRATION_KEY = "colour-prediction-calibration-v1";
   var CALIBRATION_SCORE = 520;     /* vote score that records the top pickup */
   var CALIBRATION_ELAPSED_MS = 650;
@@ -735,8 +730,8 @@
                letters[rand(letters.length)] + letters[rand(letters.length)];
     /* sealed earlier, before the spectator arrived */
     var sealedAt = new Date(Date.now() - (23 + rand(36)) * 60000 - rand(50) * 1000);
-    state = { code:code, sealedAt:sealedAt, colour:null, revealed:false,
-              revealedAt:0, resetting:false };
+    state = { code:code, sealedAt:sealedAt, colour:null, locked:null,
+              revealed:false, revealedAt:0, resetting:false };
     sensor.armed = false; sensor.flat = newFlatState();
     resetVotes(sensor.votes); cancelReminder();
     sensor.uprightSince = null; sensor.reminderSent = false;
@@ -748,7 +743,7 @@
     document.querySelectorAll("[data-sealed-short]").forEach(function(el){
       el.textContent = "sealed " + fmtTime(sealedAt);
     });
-    document.getElementById("envelope").classList.remove("open", "nudge");
+    document.getElementById("envelope").classList.remove("open");
     var fishStage = document.getElementById("fishStage");
     fishStage.classList.remove("show", "returning");
     fishStage.innerHTML = "";
@@ -760,8 +755,20 @@
     show("stage");
   }
 
-  /* the pickup itself is the reveal: the seal breaks, the envelope
-     opens and the one fish of that colour swims out, large */
+  /* the secret input — pickup or swipe — only LOCKS the colour.
+     Nothing on screen changes: the envelope stays sealed and perfectly
+     still. The reveal happens later, when the magician taps the wax
+     seal: only then does it break, the envelope open and the one fish
+     of the locked colour swim out, large. A seal tap before anything
+     is locked does nothing at all. */
+  function lockColour(colourId, source){
+    if (!state || state.revealed || state.resetting) return;
+    state.locked = colourId;
+    sensor.armed = false; resetVotes(sensor.votes); cancelReminder();
+    sensor.uprightSince = null;
+    sensor.diag.lastLock = source + " -> " + colourId + " fish (locked)";
+    buzz([18, 55, 18]);   /* performer's quiet confirmation, where felt */
+  }
   function revealFish(colourId){
     if (!state || state.revealed) return;
     state.revealed = true;
@@ -794,7 +801,7 @@
         'before you ever chose a colour.</span>';
     document.getElementById("stage").classList.add("revealed");
     document.getElementById("envelope").classList.add("open");
-    settleEnvelope();   /* scene rises a little as the heading fades */
+    settleEnvelope();   /* envelope itself does not move — only the flap opens */
     buzz([35, 70, 35]);
     setTimeout(function(){
       fishStage.classList.add("show");
@@ -802,13 +809,14 @@
     }, 620);
   }
 
-  /* swipe fallback: one swipe reveals, same clockwise colour order */
+  /* swipe fallback: one swipe locks the colour secretly, same
+     clockwise order; the seal tap still does the revealing */
   function registerSwipe(direction){
     if (!state || state.revealed) return;
     /* a swipe always wins over a pending pickup, so a late sensor
-       reveal can never contradict it */
+       lock can never contradict it; it can also correct a lock */
     if (sensor.armed) sensor.diag.swipeFallbacks++;
-    revealFish(SWIPE[direction]);
+    lockColour(SWIPE[direction], "swipe " + direction);
   }
 
   /* ---- proper reset: spectators get fooled ----
@@ -865,37 +873,27 @@
 
   /* ---- handling the envelope ----
      A short swipe anywhere on the screen while talking — up, right,
-     down or left, clockwise for red, blue, green, yellow — reveals
-     that fish. The envelope shifts and tilts a little with the
-     gesture, exactly as real paper being handled would, so the
-     movement itself says nothing. Normally the pickup does it and
-     no swipe is ever needed. */
+     down or left, clockwise for red, blue, green, yellow — secretly
+     locks that fish. The envelope does not follow the gesture at all: no
+     tilt, shift or nudge, so nothing on screen betrays the handling.
+     Normally the pickup does it and no swipe is ever needed. */
   var seal = document.getElementById("seal");
   var envelope = document.getElementById("envelope");
   var envWrap = document.getElementById("envWrap");
   var gesture = null;
 
   function stageOn(){ return document.getElementById("stage").classList.contains("on"); }
-  function clamp(v, max){ return Math.max(-max, Math.min(max, v)); }
 
   function envelopeScale(){
     var m = ((baseRotation % 180) + 180) % 180;
     return m === 90 ? 0.84 : 1;   /* sideways scene shrinks to fit */
   }
-  function followEnvelope(dx, dy){
-    envelope.style.transition = "none";
-    envelope.style.transform =
-      "translate(" + clamp(dx * 0.09, 11).toFixed(1) + "px," +
-                     clamp(dy * 0.09, 9).toFixed(1) + "px) " +
-      "rotate(" + clamp(dx * 0.012, 1.1).toFixed(2) + "deg)";
-  }
   function settleEnvelope(){
-    envelope.style.transition = "";
-    envelope.style.transform = "";
-    var lift = state && state.revealed ? -56 : 0;
+    /* the only transform the scene ever gets: an instant, stepped
+       counter-rotation (plus the sideways fit scale) keeping it
+       upright. No translation, no tilt, no animation. */
     envWrap.style.transform =
-      "translateY(" + lift + "px) rotate(" + baseRotation + "deg) " +
-      "scale(" + envelopeScale() + ")";
+      "rotate(" + baseRotation + "deg) scale(" + envelopeScale() + ")";
   }
   function setBaseRotation(deg){
     /* take the equivalent angle nearest the current one, so turning
@@ -905,7 +903,7 @@
     while (deg - baseRotation < -180) deg += 360;
     if (deg === baseRotation) return;
     baseRotation = deg;
-    settleEnvelope();   /* CSS transition turns it like paper */
+    settleEnvelope();   /* instant snap upright — never an animated turn */
   }
   function swipeDirection(dx, dy){
     if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_MIN) return null;
@@ -925,7 +923,6 @@
     if (!gesture || e.pointerId !== gesture.id) return;
     e.preventDefault();
     var dx = e.clientX - gesture.x, dy = e.clientY - gesture.y;
-    followEnvelope(dx, dy);
     if (!gesture.registered){
       var dir = swipeDirection(dx, dy);
       if (dir){ gesture.registered = true; registerSwipe(dir); }
@@ -949,14 +946,16 @@
     if (stageOn()) e.preventDefault();
   }, { passive:false });
 
-  /* ---- the reveal: picking the phone up ----
+  /* ---- the secret input: picking the phone up ----
      The envelope shows while the phone lies flat, face up or face down.
      Lying flat arms the pickup; the edge the performer then holds at
-     the top — top red, right blue, bottom green, left yellow — is the
-     reveal: once the phone is upright and settled the envelope opens
-     and that colour fish swims out. The scene counter-rotates
-     throughout so it always faces the audience upright, exactly like
-     ordinary auto-rotate, and keeps doing so after the reveal as the
+     the top — top red, right blue, bottom green, left yellow —
+     secretly locks that colour once the phone is upright and settled.
+     Nothing visibly happens; the envelope stays sealed and still
+     until the magician taps the wax seal to reveal. The scene counter-rotation snaps
+     instantly in quarter-turn steps so it always faces the audience
+     upright with no visible tilt or swing, exactly like ordinary
+     auto-rotate, and keeps doing so after the reveal as the
      phone is turned back to a normal hold. If the sensor is
      unavailable or permission is denied, nothing here ever fires and
      one swipe reveals instead. */
@@ -1016,12 +1015,12 @@
                (calib.lastEventAt
                  ? " · last <b>" + Math.max(0, Math.round((Date.now() - calib.lastEventAt) / 100) / 10) + "s ago</b>"
                  : ""));
-    lines.push("counts: flat-arms <b>" + d.flatArms + "</b> · pickup reveals <b>" +
+    lines.push("counts: flat-arms <b>" + d.flatArms + "</b> · pickup locks <b>" +
                d.locks + "</b> · reminders <b>" + d.reminders +
                "</b> · wobbles forgiven <b>" + d.wobbles +
                "</b> · swipe fallbacks <b>" + d.swipeFallbacks +
                "</b> · resets <b>" + d.resets + "</b>");
-    lines.push("last quadrant: <b>" + d.lastQuadrant + "</b> · last reveal: <b>" +
+    lines.push("last quadrant: <b>" + d.lastQuadrant + "</b> · last lock: <b>" +
                d.lastLock + "</b> · vote leader: <b>" +
                (lead.score > 30 ? lead.quadrant + " " + Math.round(lead.score) : "—") +
                "</b> · armed: <b>" + (sensor.armed ? "yes" : "no") + "</b>");
@@ -1163,11 +1162,11 @@
   function cancelReminder(){
     if (sensor.reminderTimer){ clearTimeout(sensor.reminderTimer); sensor.reminderTimer = null; }
   }
-  /* upright for 4s with no reveal: two tiny paper shifts (and a soft
-     double-pulse where vibration exists — iPhone Safari has none, so
-     the nudge is the real signal) telling the performer to swipe the
-     colour in. Fires once per pickup attempt, and on a timer, so it
-     still arrives if the sensor stream itself has stalled. */
+  /* upright for 4s with no lock: a soft double-pulse where
+     vibration exists tells the performer to swipe the colour in.
+     The envelope itself never moves — a visible nudge would give
+     the handling away. Fires once per pickup attempt, and on a
+     timer, so it still arrives if the sensor stream has stalled. */
   function scheduleReminder(){
     cancelReminder();
     sensor.reminderTimer = setTimeout(function(){
@@ -1177,17 +1176,12 @@
       sensor.reminderSent = true;
       sensor.diag.reminders++;
       buzz([12, 90, 12]);
-      envelope.classList.remove("nudge");
-      void envelope.offsetWidth;              /* restart the animation */
-      envelope.classList.add("nudge");
-      setTimeout(function(){ envelope.classList.remove("nudge"); }, 750);
     }, REMINDER_MS);
   }
   function registerPickup(quadrant){
-    if (!state || state.revealed) return;
+    if (!state || state.revealed || state.locked) return;
     sensor.diag.locks++;
-    sensor.diag.lastLock = quadrant + " → " + PICKUP[quadrant] + " fish";
-    revealFish(PICKUP[quadrant]);
+    lockColour(PICKUP[quadrant], "pickup " + quadrant);
   }
   function handleGravity(sensorX, sensorY, z, raw, source){
     calib.lastEventAt = Date.now();
@@ -1233,7 +1227,7 @@
        reveal, flat simply settles the fish upright again. */
     var flatScore = addFlatSample(sensor.flat, isFlatVector(x, y, z), now);
     if (isFlatVector(x, y, z) && flatScore >= FLAT_MS){
-      if (!state.revealed && !sensor.armed){
+      if (!state.revealed && !state.locked && !sensor.armed){
         sensor.armed = true;
         sensor.diag.flatArms++;
       }
@@ -1257,7 +1251,7 @@
     } else if (plane < 4){
       sensor.shownQuadrant = null;
     }
-    /* reveal only from an armed, settled pickup, by vote (see
+    /* lock only from an armed, settled pickup, by vote (see
        addVote): wobbles, diagonal moments, hand-shake magnitude
        spikes and throttled events dilute the leader instead of
        restarting a hold timer, while a quadrant flashed through
@@ -1381,16 +1375,15 @@
     });
   }
 
-  /* tapping the seal does nothing to the audience — during setup it is
-     simply the natural place to grant motion access if iOS asks */
+  /* tapping the wax seal is the reveal — but only once a colour is
+     secretly locked. Before that it does nothing the audience can
+     see; during setup it is simply the natural place to grant motion
+     access if iOS asks. */
   seal.addEventListener("pointerdown", function(e){
     e.preventDefault();
-    if (state && state.revealed) return;
-    seal.classList.add("pressing");
+    if (!state || state.revealed || state.resetting) return;
+    if (state.locked){ revealFish(state.locked); return; }
     if (needsSensorPermission()) requestSensorPermission();
-  });
-  ["pointerup", "pointerleave", "pointercancel"].forEach(function(ev){
-    seal.addEventListener(ev, function(){ seal.classList.remove("pressing"); });
   });
   seal.addEventListener("contextmenu", function(e){ e.preventDefault(); });
   document.addEventListener("contextmenu", function(e){
