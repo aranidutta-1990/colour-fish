@@ -66,10 +66,11 @@
   /* ---------- the sealed envelope: the only thing the audience sees ---------- */
   .env-wrap{
     display:flex; flex-direction:column; align-items:center; margin-top:34px;
-    /* counter-rotation is instant and stepped — no transition — so the
-       envelope never visibly tilts or swings while the phone is picked
-       up; it simply stays upright facing the audience, exactly like
-       ordinary auto-rotate snapping to the new orientation */
+    /* the scene is fixed to the screen like a printed picture: it is
+       never counter-rotated, tilted or shifted by the pickup, the
+       swipe or anything else — any on-screen movement of the envelope
+       while the phone is being handled would give the method away */
+    transform:none;
   }
   .env-scene{ position:relative; width:min(430px,93vw); aspect-ratio:1.5; }
   .envelope{
@@ -416,11 +417,12 @@
     var idx = QUADRANT_ORDER.indexOf(sensorQuadrant);
     return idx < 0 ? 0 : (4 - idx) % 4;
   }
-  /* degrees the envelope counter-rotates (CSS, clockwise positive) so
-     it faces the audience upright no matter which edge was picked up:
-     right edge up means the phone turned 90° anticlockwise, so the
-     envelope turns 90° clockwise on screen to stay upright, and so on */
-  var PICKUP_ROTATION = { top:0, right:90, bottom:180, left:270 };
+  /* the envelope is deliberately NOT counter-rotated to face the
+     audience: that visible quarter-turn on screen during the pickup
+     was the giveaway. It stays fixed to the screen and moves only
+     with the phone itself, exactly like a real envelope would; the
+     performer simply returns the phone to a normal hold after the
+     secret lock, then taps the seal to reveal. */
   /* deliberately forgiving: a natural pickup is held tilted back
      toward the audience, not bolt upright, so an in-plane component
      of 4.4 (about 27° up from flat) with the leading axis only
@@ -543,18 +545,6 @@
              y:  G * Math.sin(b),
              z:  G * Math.cos(g) * Math.cos(b) };
   }
-  /* if the browser has already auto-rotated the viewport, the envelope
-     needs no counter-rotation of its own */
-  function counterRotation(quadrant){
-    var angle = (typeof window !== "undefined" && window.screen &&
-                 window.screen.orientation &&
-                 typeof window.screen.orientation.angle === "number")
-                ? window.screen.orientation.angle : 0;
-    var r = (PICKUP_ROTATION[quadrant] - angle) % 360;
-    if (r > 180) r -= 360;
-    if (r < -180) r += 360;
-    return r;
-  }
   /* starting guess for the raw-motion sign: iOS WebKit reports
      accelerationIncludingGravity inverted (see above), so flip it
      there; everywhere else the spec sign already points up */
@@ -585,7 +575,7 @@
 
   /* shown only on the performer calibration screen: if this stamp is
      missing or older, the phone is running a cached copy */
-  var BUILD_VERSION = "build v13-seal-reveal · 26 Dec 2026";
+  var BUILD_VERSION = "build v14-no-tilt · 26 Dec 2026";
   var CALIBRATION_KEY = "colour-prediction-calibration-v1";
   var CALIBRATION_SCORE = 520;     /* vote score that records the top pickup */
   var CALIBRATION_ELAPSED_MS = 650;
@@ -617,7 +607,6 @@
   /* pickup sensor state: only ever arms while the phone lies flat with
      the envelope still sealed, so holding it normally can never reveal */
   var sensor = { armed:false, flat:newFlatState(), votes:newVoteState(),
-                 shownQuadrant:null, shownSince:null,
                  uprightSince:null, reminderSent:false, reminderTimer:null,
                  faceDown:newFaceDownState(),
                  lastQuadrant:null, lastMotionAt:0, permission:"unknown",
@@ -636,7 +625,6 @@
                 votes:newVoteState(), pickupSince:null, hinted:false,
                 lastEventAt:0, raw:null, source:"—",
                 sensorQuadrant:null, correctedQuadrant:null, timer:null };
-  var baseRotation = 0;   /* envelope/fish counter-rotation, degrees */
 
   function calibrationSteps(){
     return sensor.calibration ? sensor.calibration.steps : 0;
@@ -724,7 +712,7 @@
     window.scrollTo(0, 0);
   }
 
-  function newPerformance(keepRotation){
+  function newPerformance(){
     var letters = "ABCDEFGHJKMNPQRSTUVWXYZ";
     var code = String(1000 + rand(9000)) + "-" +
                letters[rand(letters.length)] + letters[rand(letters.length)];
@@ -736,8 +724,7 @@
     resetVotes(sensor.votes); cancelReminder();
     sensor.uprightSince = null; sensor.reminderSent = false;
     sensor.lastQuadrant = null;
-    sensor.shownQuadrant = null; sensor.faceDown = newFaceDownState();
-    if (!keepRotation) baseRotation = 0;
+    sensor.faceDown = newFaceDownState();
     document.querySelectorAll("[data-code]").forEach(function(el){ el.textContent = "№ " + code; });
     document.querySelectorAll("[data-sealed]").forEach(function(el){ el.textContent = fmtSealed(sealedAt); });
     document.querySelectorAll("[data-sealed-short]").forEach(function(el){
@@ -863,8 +850,8 @@
     setTimeout(function(){
       if (state !== resealing) return;
       /* fresh seal number and time appear only once the envelope is
-         fully closed again, keeping the scene facing the audience */
-      newPerformance(true);
+         fully closed again */
+      newPerformance();
     }, 1500);
   }
   document.getElementById("fishStage").addEventListener("click", function(){
@@ -884,26 +871,12 @@
 
   function stageOn(){ return document.getElementById("stage").classList.contains("on"); }
 
-  function envelopeScale(){
-    var m = ((baseRotation % 180) + 180) % 180;
-    return m === 90 ? 0.84 : 1;   /* sideways scene shrinks to fit */
-  }
   function settleEnvelope(){
-    /* the only transform the scene ever gets: an instant, stepped
-       counter-rotation (plus the sideways fit scale) keeping it
-       upright. No translation, no tilt, no animation. */
-    envWrap.style.transform =
-      "rotate(" + baseRotation + "deg) scale(" + envelopeScale() + ")";
-  }
-  function setBaseRotation(deg){
-    /* take the equivalent angle nearest the current one, so turning
-       the phone from e.g. bottom-up to left-up turns the scene the
-       short 90° way it physically turned, never a 270° spin back */
-    while (deg - baseRotation > 180) deg -= 360;
-    while (deg - baseRotation < -180) deg += 360;
-    if (deg === baseRotation) return;
-    baseRotation = deg;
-    settleEnvelope();   /* instant snap upright — never an animated turn */
+    /* the scene never gets a transform at all — no rotation, tilt,
+       shift or scale, during pickup, swipe, reveal or reset. This
+       only ever re-asserts that, so nothing can leave the envelope
+       sitting at an angle on screen. */
+    envWrap.style.transform = "none";
   }
   function swipeDirection(dx, dy){
     if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_MIN) return null;
@@ -952,11 +925,12 @@
      the top — top red, right blue, bottom green, left yellow —
      secretly locks that colour once the phone is upright and settled.
      Nothing visibly happens; the envelope stays sealed and still
-     until the magician taps the wax seal to reveal. The scene counter-rotation snaps
-     instantly in quarter-turn steps so it always faces the audience
-     upright with no visible tilt or swing, exactly like ordinary
-     auto-rotate, and keeps doing so after the reveal as the
-     phone is turned back to a normal hold. If the sensor is
+     until the magician taps the wax seal to reveal. The envelope
+     itself never tilts, turns or shifts on screen at any point — it
+     is fixed to the screen and moves only with the phone, so the
+     pickup looks like nothing but picking the phone up; the
+     performer then returns to a normal hold before tapping the
+     seal. If the sensor is
      unavailable or permission is denied, nothing here ever fires and
      one swipe reveals instead. */
   /* ---- performer calibration ----
@@ -1194,13 +1168,12 @@
     if (!state || !stageOn()) return;
     /* the measured calibration offset (zero until calibrated) from
        the sensor frame to the physical edges, applied here and
-       nowhere else, so the quadrant, the revealed colour and the
-       scene counter-rotation all agree on which edge is really
-       at the top */
+       nowhere else, so the quadrant and the locked colour agree on
+       which edge is really at the top. The scene is never rotated
+       to match — that on-screen turn was the giveaway. */
     var rotated = rotateSensorVector(sensorX, sensorY, calibrationSteps());
     var x = rotated.x, y = rotated.y;
     var now = Date.now();
-    var plane = Math.sqrt(x * x + y * y);
     var quadrant = quadrantFromGravity(x, y);
     if (quadrant) sensor.diag.lastQuadrant = quadrant;
     /* silent face-down reset — only ever after a reveal, never
@@ -1223,8 +1196,7 @@
     }
     /* lying roughly flat arms the pickup (accumulated, forgiving);
        laying it flat again also clears any half-built vote and the
-       reminder, so a fresh pickup attempt starts clean. After the
-       reveal, flat simply settles the fish upright again. */
+       reminder, so a fresh pickup attempt starts clean. */
     var flatScore = addFlatSample(sensor.flat, isFlatVector(x, y, z), now);
     if (isFlatVector(x, y, z) && flatScore >= FLAT_MS){
       if (!state.revealed && !state.locked && !sensor.armed){
@@ -1237,20 +1209,10 @@
       }
       resetVotes(sensor.votes);
       sensor.lastQuadrant = null;
-      setBaseRotation(0);
     }
-    /* scene stays upright for the audience, tracking the held edge —
-       before the reveal and after it, so turning the phone back to a
-       normal hold turns the fish upright with it */
-    if (quadrant){
-      if (sensor.shownQuadrant !== quadrant){
-        sensor.shownQuadrant = quadrant; sensor.shownSince = now;
-      } else if (now - sensor.shownSince >= 220){
-        setBaseRotation(counterRotation(quadrant));
-      }
-    } else if (plane < 4){
-      sensor.shownQuadrant = null;
-    }
+    /* nothing here touches the scene's orientation: whichever edge
+       is picked up, the envelope stays exactly where it was on
+       screen — no tilt, no quarter-turn, no giveaway */
     /* lock only from an armed, settled pickup, by vote (see
        addVote): wobbles, diagonal moments, hand-shake magnitude
        spikes and throttled events dilute the leader instead of
@@ -1303,7 +1265,6 @@
           sensor.motionSign = wanted;
           sensor.signVotes = 0;
           resetVotes(sensor.votes); resetVotes(calib.votes);
-          sensor.shownQuadrant = null;
         }
       } else if (wanted){
         sensor.signVotes = 0;
